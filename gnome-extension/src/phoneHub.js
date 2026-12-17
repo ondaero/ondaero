@@ -11,7 +11,7 @@ import GLib from 'gi://GLib';
 import {alertFor, deviceFor, hubAddresses, parseLine} from './phoneRules.js';
 import * as RemoteDevices from './remoteDevices.js';
 import {askReply} from './phoneAsks.js';
-import {askPhone, quietNow} from './sync.js';
+import {askPhone, onPhone, protocol2, quietNow} from './sync.js';
 
 /** How soon a dropped line is tried again; how long without a word (the hub says ":" every 25 s) is a line gone. */
 const RETRY_SECONDS = 5;
@@ -44,11 +44,18 @@ export class PhoneHub {
         this._connecting = 0;
         this._next = 0;
         this._lastNote = null;
+        // Over protocol 2 the same news comes by the hub's own socket; this line is only for a hub of the first
+        // version, and rests while protocol 2 is up.
+        onPhone(parsed => this.heard(parsed));
         this._connect();
     }
 
     _connect() {
         this._retry = 0;
+        if (protocol2()) {
+            this._later(10);
+            return;
+        }
         const token = readConfig('phone-token.txt').trim();
         const addresses = hubAddresses(readConfig('hub.txt'));
         if (!token || addresses.length === 0) {
@@ -116,6 +123,9 @@ export class PhoneHub {
                 }
             } else if (!this._inBody) {
                 this._inBody = line === '';
+            } else if (protocol2()) {
+                this._drop();
+                return;
             } else {
                 this._heard(line);
             }
@@ -125,8 +135,12 @@ export class PhoneHub {
 
     _heard(line) {
         const parsed = parseLine(line);
-        if (!parsed)
-            return;
+        if (parsed)
+            this.heard(parsed);
+    }
+
+    /** What the hub told ({path, values}), over either line: the island's alert or the Devices page's battery. */
+    heard(parsed) {
         if (parsed.path === '/note') {
             const said = `${parsed.values.app}|${parsed.values.title}|${parsed.values.text}`;
             const now = GLib.get_monotonic_time() / 1e6;
@@ -167,6 +181,10 @@ export class PhoneHub {
     /** Asks the hub to have the phone decline the call ringing (`/reject`): each address in turn until one takes
      * it. */
     _reject(addresses = hubAddresses(readConfig('hub.txt'))) {
+        if (protocol2()) {
+            askPhone('reject');
+            return;
+        }
         const token = readConfig('phone-token.txt').trim();
         const [first, ...rest] = addresses;
         if (!token || !first)
@@ -243,6 +261,7 @@ export class PhoneHub {
 
     destroy() {
         this._destroyed = true;
+        onPhone(null);
         if (this._retry)
             GLib.source_remove(this._retry);
         if (this._silence)

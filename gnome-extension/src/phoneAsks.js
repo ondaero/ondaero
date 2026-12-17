@@ -15,7 +15,12 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
 
 import {HAS_ACCENT, VERTICAL} from './compat.js';
+import * as HubLink from './hubLink.js';
 import {fileName, isLink} from './syncRules.js';
+import * as Transfers from './transfers.js';
+
+/** A transfer's bar is redrawn at most this often. */
+const TICK_MS = 150;
 
 /** The island's alerts (controller.js), for what is sent and received; GNOME's own banner until it is built. */
 let telling = null;
@@ -32,6 +37,45 @@ export function tell(title, subtitle, {icon = 'isle-send-symbolic', action = nul
         Main.notify(title, subtitle);
 }
 
+/** How `transfer` (transfers.js) stands, on the island: a bar while it goes, then how it ended. */
+export function tellTransfer(transfer) {
+    if (!telling)
+        return;
+    const out = transfer.way === 'out';
+    const key = `isle-transfer-${transfer.key}`;
+    const icon = out ? 'isle-send-symbolic' : 'isle-file';
+    if (transfer.state === 'going') {
+        telling({key, icon, tone: 'neutral', duration: 60_000,
+            title: out ? `Sending to ${transfer.peer}` : `Receiving from ${transfer.peer}`,
+            subtitle: `${transfer.name} \u00b7 ${Transfers.progressText(transfer)}`,
+            level: Transfers.fraction(transfer), levelText: Transfers.percent(transfer)});
+    } else if (transfer.state === 'done') {
+        const open = !out && transfer.path
+            ? {actions: [{label: 'Show', primary: true, callback: () => showFile(transfer.path)}]} : {};
+        telling({key, icon, tone: 'good', duration: out ? 5000 : 8000,
+            title: out ? `Sent to ${transfer.peer}` : `Received from ${transfer.peer}`,
+            subtitle: `${transfer.name} \u00b7 ${Transfers.sizeText(transfer.size)}`, ...open});
+    } else {
+        telling({key, icon: 'isle-warning-symbolic', tone: 'bad', duration: 6000,
+            title: out ? `Not sent to ${transfer.peer}` : `Not received from ${transfer.peer}`,
+            subtitle: transfer.name});
+    }
+}
+
+/** The file at `path` shown in the file manager, chosen in its folder. */
+export function showFile(path) {
+    const uri = Gio.File.new_for_path(path).get_uri();
+    Gio.DBus.session.call('org.freedesktop.FileManager1', '/org/freedesktop/FileManager1',
+        'org.freedesktop.FileManager1', 'ShowItems', new GLib.Variant('(ass)', [[uri], '']),
+        null, Gio.DBusCallFlags.NONE, -1, null, (_bus, result) => {
+            try {
+                Gio.DBus.session.call_finish(result);
+            } catch {
+                Gio.AppInfo.launch_default_for_uri(Gio.File.new_for_path(path).get_parent().get_uri(), null);
+            }
+        });
+}
+
 /** A web link opened in the default browser (only http and https: nothing else is run). */
 export function open(url) {
     if (isLink(url))
@@ -46,7 +90,7 @@ export function clip(text, from = 'телефона') {
 }
 
 /** The file `id` fetched from the server (with this computer's token) into Downloads; `from` is who sent it. */
-export function download(session, address, token, id, name, from = 'телефона') {
+export function download(session, address, token, id, name, from = 'phone', fingerprint = '', size = 0) {
     if (!/^[A-Za-z0-9_-]+$/.test(id ?? ''))
         return;
     const folder = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) ??
@@ -59,22 +103,39 @@ export function download(session, address, token, id, name, from = 'телефо
         const numbered = dot > 0 ? `${safe.slice(0, dot)} (${n})${safe.slice(dot)}` : `${safe} (${n})`;
         file = Gio.File.new_for_path(GLib.build_filenamev([folder, numbered]));
     }
-    const title = `Файл от «${from}»`;
-    tell(title, `${name} · принимаю…`, {icon: 'isle-file'});
-    const message = Soup.Message.new('GET', `${address}/v1/files/${id}`);
+    const transfer = Transfers.start({way: 'in', name, peer: from, size});
+    tellTransfer(transfer);
+    const message = HubLink.pin(Soup.Message.new('GET', `${address}/v1/files/${id}`), fingerprint);
     message.request_headers.append('Authorization', `Bearer ${token}`);
+    // How far, as its body comes: at most every TICK_MS, so the island isn't redrawn for every chunk.
+    let received = 0;
+    let told = 0;
+    message.connect('got-body-data', (_message, length) => {
+        received += length;
+        const now = Date.now();
+        if (now - told < TICK_MS)
+            return;
+        told = now;
+        const total = message.get_response_headers().get_content_length() || transfer.size;
+        Transfers.progress(transfer, received, total);
+        tellTransfer(transfer);
+    });
     session.send_and_read_async(message, GLib.PRIORITY_DEFAULT, null, (source, result) => {
         try {
             const bytes = session.send_and_read_finish(result);
+            if (!HubLink.pinned(message, fingerprint))
+                throw new Error('not the hub this computer is with');
             if (message.get_status() !== Soup.Status.OK)
                 throw new Error(`HTTP ${message.get_status()}`);
             file.replace_contents(bytes.toArray(), null, false, Gio.FileCreateFlags.NONE, null);
-            tell(title, `${file.get_basename()} — сохранён в «Загрузках»`, {icon: 'isle-file', tone: 'good',
-                action: {label: 'Открыть', callback: () => Gio.AppInfo.launch_default_for_uri(file.get_uri(), null)}});
+            transfer.name = file.get_basename();
+            transfer.size = bytes.get_size();
+            Transfers.finish(transfer, true, file.get_path());
         } catch (e) {
-            console.warn(`Isle: file not saved: ${e.message}`);
-            tell(title, `${name} — не получилось принять`, {icon: 'isle-file', tone: 'bad'});
+            console.warn(`Ondaero: file not saved: ${e.message}`);
+            Transfers.finish(transfer, false);
         }
+        tellTransfer(transfer);
     });
 }
 
@@ -101,11 +162,16 @@ export function forget() {
 
 /** Sleep, or power off (systemd-logind, as the system menu's own buttons). */
 export function power(action) {
-    const method = {sleep: 'Suspend', shutdown: 'PowerOff'}[action];
-    if (!method)
-        return;
-    Gio.DBus.system.call('org.freedesktop.login1', '/org/freedesktop/login1', 'org.freedesktop.login1.Manager',
-        method, new GLib.Variant('(b)', [true]), null, Gio.DBusCallFlags.NONE, -1, null, null);
+    const call = (method, args) => Gio.DBus.system.call('org.freedesktop.login1', '/org/freedesktop/login1',
+        'org.freedesktop.login1.Manager', method, args, null, Gio.DBusCallFlags.NONE, -1, null, null);
+    if (action === 'sleep') {
+        call('Suspend', new GLib.Variant('(b)', [true]));
+    } else if (action === 'shutdown') {
+        // A minute to save work; `shutdown -c` (or the phone) can still stop it.
+        call('ScheduleShutdown', new GLib.Variant('(st)', ['poweroff', (Date.now() + 60_000) * 1000]));
+        tell('Shutting down in a minute', 'Asked from another device \u2022 shutdown -c cancels',
+            {icon: 'isle-warning-symbolic', tone: 'bad'});
+    }
 }
 
 /** The apps playing sound now, as the phone's list shows them. */

@@ -19,12 +19,15 @@ import {FilesView, SHELF_CAPACITY} from './files.js';
 import {Page} from './page.js';
 import {PhoneCode, PhoneView} from './phone.js';
 import {SendView} from './sendFiles.js';
+import {TransfersView} from './transfers.js';
+import * as Transfers from '../transfers.js';
 import {peers, sendFile} from '../sync.js';
 
 // Phone has a tab only while sharing.
 const TABS = [
     {name: 'clipboard', label: 'Clipboard'},
     {name: 'files', label: 'Files'},
+    {name: 'transfers', label: 'Transfers'},
     {name: 'phone', label: 'Phone'},
 ];
 const FILTERS = [
@@ -120,6 +123,8 @@ export const ShelfPage = GObject.registerClass({
         content.add_child(this._clips);
         content.add_child(this._files);
         content.add_child(this._phone);
+        this._transfers = new TransfersView();
+        content.add_child(this._transfers);
         // Over the files: the strip for sending one to another device. The helper's window stands aside meanwhile.
         this._send = new SendView();
         this._send.connect('send', (_view, uri, to) => sendFile(uri, to));
@@ -249,6 +254,14 @@ export const ShelfPage = GObject.registerClass({
         bar.add_child(this._sendButton);
         bar.add_child(this._phoneStart);
 
+        // Transfers: Clear, at the end, while any has finished.
+        this._transferControls = new St.BoxLayout({style_class: 'isle-shelf-controls', x_expand: true, x_align: Clutter.ActorAlign.END});
+        this._transferClear = pillButton('Clear', 'isle-pill-small', () => Transfers.clear());
+        this._transferControls.add_child(this._transferClear);
+        bar.add_child(this._transferControls);
+        const stopWatching = Transfers.watch(() => this._syncControls());
+        this.connect('destroy', stopWatching);
+
         // Phone: Stop, at the end.
         this._phoneControls = new St.BoxLayout({style_class: 'isle-shelf-controls', x_expand: true, x_align: Clutter.ActorAlign.END});
         this._phoneControls.add_child(pillButton('Stop', 'isle-pill-small', () => this.daemon.call('share', 'Stop')));
@@ -295,7 +308,7 @@ export const ShelfPage = GObject.registerClass({
             else
                 button.remove_style_pseudo_class('checked');
         }
-        const views = {clipboard: this._clips, files: this._files, phone: this._phone};
+        const views = {clipboard: this._clips, files: this._files, transfers: this._transfers, phone: this._phone};
         const shown = views[name];
         for (const view of Object.values(views)) {
             if (view !== shown)
@@ -343,6 +356,8 @@ export const ShelfPage = GObject.registerClass({
             this._send.close();
         this._phoneControls.visible = name === 'phone';
         this._code.visible = name === 'phone';
+        this._transferControls.visible = name === 'transfers';
+        this._transferClear.visible = Transfers.transfers().some(transfer => transfer.state !== 'going');
     }
 
     // Phone

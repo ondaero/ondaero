@@ -80,6 +80,16 @@
       <summary>The island's clock</summary>
       <description>system: as GNOME's own clock is set. 24h: 20:40. 12h: 8:40 PM, with AM or PM (see clock-meridiem). Every time Isle shows follows it.</description>
     </key>
+    <key name="language" type="s">
+      <choices>
+        <choice value="system"/>
+        <choice value="english"/>
+        <choice value="russian"/>
+      </choices>
+      <default>'system'</default>
+      <summary>Language</summary>
+      <description>The language of Ondaero's words: the session's, English or Russian.</description>
+    </key>
     <key name="clock-seconds" type="s">
       <choices>
         <choice value="system"/>

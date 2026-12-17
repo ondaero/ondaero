@@ -6,6 +6,25 @@ All notable changes to Isle are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.8.7] - 2026-12-17
+
+Ondaero on GNOME works with the new Ondaero Hub (protocol 2): Tasks in Ondaero's window, file transfers with their
+progress, and joining the hub by a code.
+
+### Added
+
+- **Tasks in Ondaero's window:** lists, My day, due dates, subtasks, tags, pins, assignees, files and comments, on the hub's
+  tasks, the same as on Windows and the phone.
+- **Protocol 2:** the hub is reached over TLS with its certificate pinned, and a computer joins it by a one-time code;
+  the Devices page shows the hub's devices.
+- **File transfers:** each shows its progress, and the page keeps a history of what came and went.
+- **Language:** the settings choose Russian, English or the system's language.
+
+### Changed
+
+- The phone's notifications, calls and batteries come over protocol 2; the first hub's line is used only without it.
+- The old Python hub and protocol 1 are retired: the hub is [ondaero-hub](https://github.com/ondaero/ondaero-hub).
+
 ## [1.8.6] - 2026-12-15
 
 Windows 10 joins Windows 11, hover opens the island every time on Windows, and the small tab opens in one move. On

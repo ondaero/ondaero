@@ -1,5 +1,11 @@
 # Isle hub — Isle Sync server (Raspberry Pi)
 
+> **Retired.** This Python hub (protocol 1, plain port 47800) is replaced by
+> [ondaero-hub](https://github.com/ondaero/ondaero-hub), in Rust, with protocol 2 over TLS (port 47801). The Rust hub
+> reads this hub's database and certificate; see its README, "Moving from the Python hub". The GNOME extension here
+> uses protocol 2 and falls back to this hub's GET lines only while protocol 2 is down. What follows is kept for
+> history.
+
 One server for all of a person's devices (`docs/sync.md`, protocol in `docs/sync-protocol.md`): each device joins
 with its own token and keeps a WebSocket (`/v1/ws`) open; the shared timer, to-dos, what plays where and the phone's
 remote go over it. The first hub's GET lines (`/note`, `/call`, `/battery`, `/device`, `/events`, `/reject`,

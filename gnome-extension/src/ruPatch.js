@@ -8,8 +8,12 @@ import GLib from 'gi://GLib';
 
 import {tr} from './ruRules.js';
 
-/** Whether the session's language is Russian, or ISLE_LANG says so. */
-export function wanted() {
+/** Whether Ondaero speaks Russian: as Settings' Language (`choice`) says, else as ISLE_LANG or the session does. */
+export function wanted(choice = 'system') {
+    if (choice === 'english')
+        return false;
+    if (choice === 'russian')
+        return true;
     const forced = GLib.getenv('ISLE_LANG');
     if (forced)
         return forced.toLowerCase() === 'ru';

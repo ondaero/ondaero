@@ -1610,7 +1610,32 @@
 .isle-page.isle-large .isle-send-file-name { font-size: 13.5px; }
 .isle-page.isle-large .isle-send-device-name { font-size: 14.5px; }
 .isle-page.isle-large .isle-send-none { font-size: 14.5px; }
+.isle-page.isle-large .isle-transfer-peer { font-size: 13.5px; }
+.isle-page.isle-large .isle-transfer-when { font-size: 12.5px; }
+.isle-page.isle-large .isle-transfer-name { font-size: 14.5px; }
+.isle-page.isle-large .isle-transfer-size { font-size: 12.5px; }
+.isle-page.isle-large .isle-transfer-end { font-size: 13.5px; }
 /* Large type: end */
+
+/* The Shelf's Transfers tab: a card per file sent or received. */
+.isle-transfers-cards { spacing: 6px; }
+.isle-transfer { width: 176px; height: 104px; border-radius: 14px; padding: 10px; background-color: rgba(255, 255, 255, 0.07); }
+.isle-transfer.openable:hover { background-color: rgba(255, 255, 255, 0.12); }
+.isle-transfer-box { spacing: 6px; }
+.isle-transfer-head { spacing: 7px; }
+.isle-transfer-disc { width: 22px; height: 22px; border-radius: 11px; background-color: #0a84ff; }
+.isle-transfer-disc.in { background-color: #30d158; }
+.isle-transfer-disc.failed { background-color: #ff453a; }
+.isle-transfer-peer { font-size: 12px; color: rgba(255, 255, 255, 0.85); }
+.isle-transfer-when { font-size: 11px; color: rgba(255, 255, 255, 0.5); }
+.isle-transfer-name { font-size: 13px; font-weight: 600; }
+.isle-transfer-foot { spacing: 8px; }
+.isle-transfer-size { font-size: 11px; color: rgba(255, 255, 255, 0.55); }
+.isle-transfer-end { font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+.isle-transfer-end.good { color: #30d158; }
+.isle-transfer-end.bad { color: #ff453a; }
+.isle-transfer-track { height: 4px; border-radius: 2px; background-color: rgba(255, 255, 255, 0.15); }
+.isle-transfer-fill { height: 4px; border-radius: 2px; background-color: #0a84ff; }
 
 /* ── Glass theme ──────────────────────────────────────── */
 

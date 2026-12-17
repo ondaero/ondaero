@@ -6,6 +6,33 @@
 // lines made only of dates' words. Made from the Windows build's ru.rs, with GNOME's own lines added.
 
 const LINES = new Map([
+["Transfers",
+"Передачи"
+],
+["No transfers yet",
+"Передач пока нет"
+],
+["Send a file from the Files tab, or share one from your phone",
+"Отправьте файл со вкладки «Файлы» или поделитесь им с телефона"
+],
+["Not sent",
+"Не отправлено"
+],
+["Not received",
+"Не получено"
+],
+["Sent",
+"Отправлено"
+],
+["Show in folder",
+"Показать в папке"
+],
+["As the system",
+"Как в системе"
+],
+["As the session, or your choice; Settings show it when opened again",
+"Как в системе или на ваш выбор; окно настроек покажет его при следующем открытии"
+],
 [
 "A button in the open island to take a screenshot",
 "Кнопка в открытом острове для снимка экрана"
@@ -3722,9 +3749,266 @@ const LINES = new Map([
 "You’re up to date",
 "Установлена последняя версия"
 ]
+,
+[
+"Tasks",
+"Задачи"
+],
+[
+"My day",
+"Мой день"
+],
+[
+"Next 7 days",
+"Следующие 7 дней"
+],
+[
+"The hub is not reached",
+"Хаб недоступен"
+],
+[
+"Changes are kept here and sent once it is",
+"Изменения сохранены здесь и уйдут, когда он появится"
+],
+[
+"This computer has not joined a hub",
+"Этот компьютер не подключён к хабу"
+],
+[
+"Join it in Devices; your tasks come from there",
+"Подключите его в «Устройствах» — задачи приходят оттуда"
+],
+[
+"The hub no longer knows this computer",
+"Хаб больше не знает этот компьютер"
+],
+[
+"Join it again in Devices",
+"Подключите его снова в «Устройствах»"
+],
+[
+"New list",
+"Новый список"
+],
+[
+"Rename list",
+"Переименовать список"
+],
+[
+"Add a task",
+"Добавить задачу"
+],
+[
+"Planned for today and pinned",
+"Запланировано на сегодня и закреплённые"
+],
+[
+"Nothing planned for today",
+"На сегодня ничего не запланировано"
+],
+[
+"Nothing due",
+"Сроков нет"
+],
+[
+"No tasks",
+"Задач нет"
+],
+[
+"You can only view this list",
+"Этот список можно только смотреть"
+],
+[
+"Task",
+"Задача"
+],
+[
+"You can only view this task",
+"Эту задачу можно только смотреть"
+],
+[
+"Stays in My day, day after day, until done",
+"Остаётся в «Моём дне» каждый день, пока не выполнена"
+],
+[
+"In My day",
+"В «Моём дне»"
+],
+[
+"List",
+"Список"
+],
+[
+"Due",
+"Срок"
+],
+[
+"Due date",
+"Срок"
+],
+[
+"Time (HH:MM), empty for none",
+"Время (ЧЧ:ММ), пусто — без времени"
+],
+[
+"When to be reminded; the due date stays as it is",
+"Когда напомнить; срок при этом не меняется"
+],
+[
+"Remind me",
+"Напомнить"
+],
+[
+"Time (HH:MM)",
+"Время (ЧЧ:ММ)"
+],
+[
+"Repeat",
+"Повтор"
+],
+[
+"Never",
+"Нет"
+],
+[
+"Daily",
+"Каждый день"
+],
+[
+"Monthly",
+"Каждый месяц"
+],
+[
+"Yearly",
+"Каждый год"
+],
+[
+"daily",
+"каждый день"
+],
+[
+"weekly",
+"каждую неделю"
+],
+[
+"monthly",
+"каждый месяц"
+],
+[
+"yearly",
+"каждый год"
+],
+[
+"Note",
+"Заметка"
+],
+[
+"Tags",
+"Метки"
+],
+[
+"Add a tag",
+"Добавить метку"
+],
+[
+"Steps",
+"Подзадачи"
+],
+[
+"Add a step",
+"Добавить подзадачу"
+],
+[
+"Assigned to",
+"Исполнители"
+],
+[
+"Files come and go while the hub is reached",
+"Файлы добавляются и удаляются, пока хаб доступен"
+],
+[
+"The file did not open",
+"Файл не открылся"
+],
+[
+"The file was not removed",
+"Файл не удалён"
+],
+[
+"The file is too big for the hub",
+"Файл слишком большой для хаба"
+],
+[
+"The file was not attached",
+"Файл не прикреплён"
+],
+[
+"Comments",
+"Комментарии"
+],
+[
+"Write a comment",
+"Написать комментарий"
+],
+[
+"Delete task",
+"Удалить задачу"
+],
+[
+"Delete this task?",
+"Удалить задачу?"
+],
+[
+"It goes from all your devices",
+"Она пропадёт со всех ваших устройств"
+],
+[
+"Delete",
+"Удалить"
+],
+[
+"Me",
+"Я"
+],
+[
+"Attach a file",
+"Прикрепить файл"
+],
+[
+"Remove the tag",
+"Убрать метку"
+],
+[
+"Remove the step",
+"Убрать подзадачу"
+],
+[
+"Remove the file",
+"Удалить файл"
+],
+[
+"Delete the comment",
+"Удалить комментарий"
+],
+[
+"Every day",
+"Каждый день"
+],
+[
+"Every week",
+"Каждую неделю"
+],
+[
+"Every month",
+"Каждый месяц"
+],
+[
+"Every year",
+"Каждый год"
+]
 ]);
 
-const STARTS = [["Updated ", "Обновлено "], ["As of ", "На "], ["Version ", "Версия "], ["Install ", "Установить "], ["Find ", "Найти "], ["Searching the web for ", "Ищу в интернете: "]];
+const STARTS = [["Due ", "Срок "], ["Overdue ", "Просрочено "], ["Reminder ", "Напоминание "], ["Repeats ", "Повтор: "], ["Steps ", "Подзадачи "], ["Files ", "Файлы "], ["Done ", "Готово "], ["Planned for ", "В плане на "], ["Sending to ", "Отправляю на "], ["Receiving from ", "Принимаю от "], ["Sent to ", "Отправлено на "], ["Received from ", "Получено от "], ["Not sent to ", "Не отправлено на "], ["Not received from ", "Не получено от "], ["Updated ", "Обновлено "], ["As of ", "На "], ["Version ", "Версия "], ["Install ", "Установить "], ["Find ", "Найти "], ["Searching the web for ", "Ищу в интернете: "]];
 
 const DATE_WORDS = new Map([["AM", "AM"], ["APRIL", "АПРЕЛЬ"], ["AUGUST", "АВГУСТ"], ["Apr", "апр"], ["April", "Апрель"], ["Aug", "авг"], ["August", "Август"], ["DECEMBER", "ДЕКАБРЬ"], ["Dec", "дек"], ["December", "Декабрь"], ["FEBRUARY", "ФЕВРАЛЬ"], ["Feb", "фев"], ["February", "Февраль"], ["Fri", "Пт"], ["Friday", "Пятница"], ["JANUARY", "ЯНВАРЬ"], ["JULY", "ИЮЛЬ"], ["JUNE", "ИЮНЬ"], ["Jan", "янв"], ["January", "Январь"], ["Jul", "июл"], ["July", "Июль"], ["Jun", "июн"], ["June", "Июнь"], ["MARCH", "МАРТ"], ["MAY", "МАЙ"], ["Mar", "мар"], ["March", "Март"], ["May", "мая"], ["Mon", "Пн"], ["Monday", "Понедельник"], ["NOVEMBER", "НОЯБРЬ"], ["Nov", "ноя"], ["November", "Ноябрь"], ["OCTOBER", "ОКТЯБРЬ"], ["Oct", "окт"], ["October", "Октябрь"], ["PM", "PM"], ["SEPTEMBER", "СЕНТЯБРЬ"], ["Sat", "Сб"], ["Saturday", "Суббота"], ["Sep", "сен"], ["September", "Сентябрь"], ["Sun", "Вс"], ["Sunday", "Воскресенье"], ["Thu", "Чт"], ["Thursday", "Четверг"], ["Today", "Сегодня"], ["Tue", "Вт"], ["Tuesday", "Вторник"], ["Wed", "Ср"], ["Wednesday", "Среда"]]);
 
@@ -3740,7 +4024,7 @@ export function tr(text) {
     for (const [start, russian] of STARTS) {
         if (text.startsWith(start) && text.length > start.length) {
             const rest = text.slice(start.length);
-            return russian + (LINES.get(rest) ?? rest);
+            return russian + tr(rest);
         }
     }
     // A line of parts joined by " · ": each part looked up.

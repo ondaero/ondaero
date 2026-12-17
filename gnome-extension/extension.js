@@ -8,6 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {Controller} from './src/controller.js';
+import {setAppVersion} from './src/hubLink.js';
 import {holdBanners} from './src/notifications.js';
 import * as Russian from './src/ru.js';
 import {TAB_KEYS, applyZoom, wantedZoom} from './src/textSize.js';
@@ -22,9 +23,10 @@ export default class IsleExtension extends Extension {
     /** Icons first: the widgets the controller builds look them up; then the size Text Size gives it. */
     enable() {
         setIconDir(this.dir.get_child('icons'));
-        // Isle's lines in Russian, before anything is built (ru.js).
-        Russian.on();
+        setAppVersion(this.metadata['version-name'] ?? this.metadata.version);
         this._settings = this.getSettings();
+        // Ondaero's lines in Russian, before anything is built (ru.js), as Settings' Language says.
+        Russian.on(this._settings.get_string('language'));
         this._desktop = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._zoom = wantedZoom(this._settings, this._desktop);
         applyZoom(this, this._zoom);
@@ -56,6 +58,17 @@ export default class IsleExtension extends Extension {
             [this._desktop, this._desktop.connect('changed::text-scaling-factor', resize)],
             [Main.layoutManager, Main.layoutManager.connect('monitors-changed', resize)],
             [this._settings, this._settings.connect('changed::open-size', resize)],
+            // Another language: the island is built anew in it.
+            [this._settings, this._settings.connect('changed::language', () => {
+                this._relanguage ||= GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                    this._relanguage = 0;
+                    this._controller?.destroy();
+                    Russian.off();
+                    Russian.on(this._settings.get_string('language'));
+                    this._controller = this._locked ? null : new Controller(this);
+                    return GLib.SOURCE_REMOVE;
+                });
+            })],
             // More tabs make the header wider: at a large Text Size it may then fit only smaller.
             ...TAB_KEYS.map(key => [this._settings, this._settings.connect(`changed::${key}`, resize)]),
         ];
@@ -86,6 +99,9 @@ export default class IsleExtension extends Extension {
         if (this._rebuild)
             GLib.Source.remove(this._rebuild);
         this._rebuild = 0;
+        if (this._relanguage)
+            GLib.Source.remove(this._relanguage);
+        this._relanguage = 0;
         this._controller?.destroy();
         this._controller = null;
         holdBanners(false);

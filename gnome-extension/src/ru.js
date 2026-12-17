@@ -9,8 +9,8 @@ import St from 'gi://St';
 
 import {patchClass, patched, undoAll, wanted} from './ruPatch.js';
 
-export function on() {
-    if (patched() || !wanted())
+export function on(choice = 'system') {
+    if (patched() || !wanted(choice))
         return;
     patchClass(St.Label, ['text']);
     patchClass(Clutter.Text, ['text']);

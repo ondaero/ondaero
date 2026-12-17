@@ -44,8 +44,8 @@ Ondaero — это «остров» вверху экрана компьютер
 | `gnome-extension` | Расширение GNOME Shell |
 | `crates/isle-daemon`, `crates/isle-core` | Служба и общая логика |
 | `phone` | Приложение для Android (Kotlin, Jetpack Compose) |
-| `hub` | Сервер синхронизации (Python, aiohttp) — см. [hub/README.md](hub/README.md) |
-| `docs` | Устройство и протокол — [docs/sync-protocol.md](docs/sync-protocol.md) |
+| `hub` | Прежний сервер на Python (протокол 1), больше не используется. Сервер теперь — [ondaero-hub](https://github.com/ondaero/ondaero-hub) на Rust |
+| `docs` | Замысел и протокол 1 — [docs/sync-protocol.md](docs/sync-protocol.md); протокол 2 — [docs/protocol.md в ondaero-hub](https://github.com/ondaero/ondaero-hub/blob/main/docs/protocol.md) |
 
 Внутренние имена (`isle`, `isle-hub`, папки настроек) пока остаются от исходного проекта; переименование
 идёт по шагам.

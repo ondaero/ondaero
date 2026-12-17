@@ -12,6 +12,7 @@ import PangoCairo from 'gi://PangoCairo';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {DesktopAppInfo} from './src/appInfo.js';
+import * as HubLink from './src/hubLink.js';
 import {Bot, COLORS, NATURAL, SHAPES, paletteFor} from './src/bot.js';
 import {paintRim} from './src/glow.js';
 import {patchClass, patched, wanted} from './src/ruPatch.js';
@@ -19,6 +20,7 @@ import {CARD_PAGES} from './src/homeRules.js';
 import {PROVIDER_ORDER, moveAmong, movePage, pageOrder, storedOrder} from './src/pageOrder.js';
 import {listenForSuperV} from './src/shortcutRecorder.js';
 import * as WorldClocks from './src/worldClocks.js';
+import {tasksPage} from './src/tasksPage.js';
 
 const DAEMON = 'io.github.zickrian.isle.Daemon';
 const DAEMON_PATH = '/io/github/zickrian/isle/Daemon';
@@ -29,10 +31,11 @@ const ASSISTANT_INTERFACE = 'io.github.zickrian.isle.Assistant1';
 
 // Runs in a process of its own when Settings opens, never inside GNOME Shell.
 export default class IslePreferences extends ExtensionPreferences {
-    // Island, Pages, Alerts, Assistant, AI Usage and About, in that order.
+    // Tasks, then Island, Pages, Alerts, Assistant, AI Usage, Devices and About, in that order.
     fillPreferencesWindow(window) {
-        // Isle's settings in Russian when the session speaks it (ruPatch.js); the window's own process, so once.
-        if (!patched() && wanted()) {
+        const settings = this.getSettings();
+        // Ondaero's settings in Russian as Language says (ruPatch.js); the window's own process, so once.
+        if (!patched() && wanted(settings.get_string('language'))) {
             patchClass(Gtk.Label, ['label']);
             patchClass(Gtk.Button, ['label']);
             patchClass(Gtk.CheckButton, ['label']);
@@ -48,13 +51,15 @@ export default class IslePreferences extends ExtensionPreferences {
             patchClass(Adw.Toast, ['title']);
             patchClass(Adw.ButtonContent, ['label']);
         }
-        const settings = this.getSettings();
-        window.set_default_size(560, 680);
+        window.set_default_size(600, 760);
+        // Tasks first: one window for the hub's tasks and Ondaero's settings.
+        window.add(tasksPage(window));
         window.add(this._islandPage(settings, window));
         window.add(this._pagesPage(settings, window));
         window.add(this._alertsPage(settings));
         window.add(this._voicePage(settings, window));
         window.add(this._usagePage(settings, window));
+        window.add(this._devicesPage(window));
         window.add(this._aboutPage(settings, window));
         // A page asked for by the island (its Update button: About), once, also while open.
         const showAsked = () => {
@@ -74,6 +79,145 @@ export default class IslePreferences extends ExtensionPreferences {
         showAsked();
     }
 
+    // This computer's hub (docs/protocol.md in ondaero-hub): joining one with an invite code, or, with one, a code
+    // for a new device and the devices, each removable, and leaving.
+    _devicesPage(window) {
+        HubLink.setAppVersion(this.metadata['version-name'] ?? '');
+        const page = new Adw.PreferencesPage({title: 'Devices', name: 'devices', icon_name: 'computer-symbolic'});
+        let groups = [];
+        const clear = () => {
+            for (const group of groups)
+                page.remove(group);
+            groups = [];
+        };
+        const add = group => {
+            page.add(group);
+            groups.push(group);
+            return group;
+        };
+        const toast = title => window.add_toast?.(new Adw.Toast({title}));
+        const confirm = (heading, body, action, then) => {
+            const dialog = new Adw.AlertDialog({heading, body});
+            dialog.add_response('cancel', 'Cancel');
+            dialog.add_response('go', action);
+            dialog.set_response_appearance('go', Adw.ResponseAppearance.DESTRUCTIVE);
+            dialog.connect('response', (_dialog, response) => response === 'go' && then());
+            dialog.present(window);
+        };
+
+        const joinPage = () => {
+            const group = add(new Adw.PreferencesGroup({title: 'Join your devices',
+                description: 'Type the code a device already with your hub shows (on it: Devices, then Add a device)'}));
+            const code = new Adw.EntryRow({title: 'Invite code'});
+            const address = new Adw.EntryRow({title: 'Hub address (only if it is not found by itself)'});
+            const status = new Adw.ActionRow({title: 'Join', subtitle: 'Looks for the hub on this network'});
+            const button = new Gtk.Button({label: 'Join', valign: Gtk.Align.CENTER, css_classes: ['suggested-action']});
+            status.add_suffix(button);
+            group.add(code);
+            group.add(status);
+            group.add(address);
+            const go = async () => {
+                if (HubLink.normal(code.text).length !== 12) {
+                    status.subtitle = 'Type the 12-letter code first';
+                    return;
+                }
+                button.sensitive = false;
+                status.subtitle = 'Looking for the hub\u2026';
+                try {
+                    await HubLink.join(code.text, address.text, check => {
+                        status.subtitle = `Waiting for a yes \u2022 the other device must show ${check.slice(0, 3)} ${check.slice(3)}`;
+                    }, readDeviceName());
+                    toast('Joined: this computer syncs with your devices now');
+                    fill();
+                } catch (e) {
+                    status.subtitle = HubLink.PROBLEMS[e.message] ?? HubLink.PROBLEMS.notReached;
+                    button.sensitive = true;
+                }
+            };
+            button.connect('clicked', go);
+            code.connect('entry-activated', go);
+        };
+
+        const hubPage = async hub => {
+            const owner = hub.role !== 'member';
+            const top = add(new Adw.PreferencesGroup({title: 'Your hub'}));
+            const state = new Adw.ActionRow({title: GLib.markup_escape_text(hub.name || 'Ondaero Hub', -1), subtitle: 'Asking the hub\u2026'});
+            top.add(state);
+            if (owner) {
+                const invite = add(new Adw.PreferencesGroup({title: 'Add a device'}));
+                const row = new Adw.ActionRow({title: 'Add a device',
+                    subtitle: 'Shows a code to type on the new device'});
+                const button = new Gtk.Button({label: 'Show code', valign: Gtk.Align.CENTER});
+                row.add_suffix(button);
+                invite.add(row);
+                const shown = new Adw.ActionRow({title: '', subtitle: 'Valid 10 minutes, for one device; you confirm it here',
+                    visible: false, title_selectable: true, css_classes: ['property']});
+                invite.add(shown);
+                button.connect('clicked', async () => {
+                    button.sensitive = false;
+                    const made = await HubLink.invite();
+                    button.sensitive = true;
+                    if (!made) {
+                        toast('The hub did not answer');
+                        return;
+                    }
+                    shown.title = made.code;
+                    shown.visible = true;
+                    button.label = 'New code';
+                });
+            }
+            const list = add(new Adw.PreferencesGroup({title: 'Devices'}));
+            const me = HubLink.readConfig('device-id.txt').trim();
+            const devices = await HubLink.devices();
+            state.subtitle = devices === null ? 'Not reached right now'
+                : owner ? 'Connected \u2022 you can add and remove devices' : 'Connected \u2022 as a guest device';
+            for (const device of (devices ?? []).filter(d => !d.legacy)) {
+                const where = device.id === me ? 'this computer' : device.online ? 'online' : 'offline';
+                const row = new Adw.ActionRow({title: GLib.markup_escape_text(device.name, -1),
+                    subtitle: `${kindName(device.kind)}${device.role === 'owner' ? '' : ' \u2022 guest'} \u2022 ${where}`});
+                if (owner && device.id !== me) {
+                    const remove = new Gtk.Button({label: 'Remove\u2026', valign: Gtk.Align.CENTER});
+                    remove.connect('clicked', () => confirm('Remove this device?',
+                        'It stops syncing at once; to come back it needs a new code', 'Remove', async () => {
+                            await HubLink.remove(device.id);
+                            fill();
+                        }));
+                    row.add_suffix(remove);
+                }
+                list.add(row);
+            }
+            const leave = new Adw.ActionRow({title: 'Leave this hub',
+                subtitle: 'This computer stops syncing; join again with a new code'});
+            const leaveButton = new Gtk.Button({label: 'Leave\u2026', valign: Gtk.Align.CENTER,
+                css_classes: ['destructive-action']});
+            leaveButton.connect('clicked', () => confirm('Leave this hub?',
+                'This computer stops syncing with your other devices', 'Leave', async () => {
+                    if (me)
+                        await HubLink.remove(me);
+                    HubLink.forgetHub();
+                    fill();
+                }));
+            leave.add_suffix(leaveButton);
+            list.add(leave);
+        };
+
+        const fill = () => {
+            clear();
+            const hub = HubLink.loadHub();
+            if (hub?.fingerprint) {
+                hubPage(hub);
+            } else if (hub) {
+                const group = add(new Adw.PreferencesGroup({title: 'Moving to the new hub'}));
+                group.add(new Adw.ActionRow({title: 'Connecting securely\u2026',
+                    subtitle: 'This computer moves over by itself the next time it reaches the hub'}));
+            } else {
+                joinPage();
+            }
+        };
+        fill();
+        return page;
+    }
+
     // The version, where to get help, a bug report to paste, and a way back to the defaults.
     _aboutPage(settings, window) {
         const page = new Adw.PreferencesPage({title: 'About', name: 'about', icon_name: 'help-about-symbolic'});
@@ -89,6 +233,18 @@ export default class IslePreferences extends ExtensionPreferences {
         const top = new Adw.PreferencesGroup();
         top.add(header);
         page.add(top);
+        // Language: the island changes at once; this window shows it when opened again.
+        const languages = ['system', 'english', 'russian'];
+        const language = new Adw.ComboRow({
+            title: 'Language',
+            subtitle: 'As the session, or your choice; Settings show it when opened again',
+            model: Gtk.StringList.new(['As the system', 'English', '\u0420\u0443\u0441\u0441\u043a\u0438\u0439']),
+            selected: Math.max(0, languages.indexOf(settings.get_string('language'))),
+        });
+        language.connect('notify::selected', () => settings.set_string('language', languages[language.selected] ?? 'system'));
+        const languageGroup = new Adw.PreferencesGroup();
+        languageGroup.add(language);
+        page.add(languageGroup);
         const about = new Adw.PreferencesGroup();
         const link = (title, subtitle, url) => {
             const row = new Adw.ActionRow({title, subtitle, activatable: true});
@@ -2412,4 +2568,14 @@ function fillIgnoredApps(group, settings) {
     const changed = settings.connect(`changed::${key}`, refresh);
     group.connect('destroy', () => settings.disconnect(changed));
     refresh();
+}
+
+/** This computer's name for the hub's list (device-name.txt, else the host's). */
+function readDeviceName() {
+    return HubLink.readConfig('device-name.txt').trim() || GLib.get_host_name();
+}
+
+function kindName(kind) {
+    return {phone: 'Phone', android: 'Phone', tablet: 'Tablet', windows: 'Windows', gnome: 'Linux', linux: 'Linux'}[kind] ??
+        'Device';
 }

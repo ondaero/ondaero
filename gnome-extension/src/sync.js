@@ -1,51 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Isle Sync (docs/sync-protocol.md) on GNOME: one WebSocket to the server on the home server (~/.config/isle/hub.txt),
-// over which isled's timer and to-do list are shared with the other devices, the song playing here is told and
-// theirs shown when nothing plays here, and the phone's remote is obeyed (music, volume, Do Not Disturb, lock). The
-// phone's notifications, calls and battery still come by the first hub's line (phoneHub.js).
+// Ondaero Hub (docs/protocol.md in ondaero-hub) on GNOME: one WebSocket over TLS to the hub this computer joined
+// (~/.config/isle/hub.json, its certificate pinned: hubLink.js), over which isled's timer and to-do list are shared
+// with the other devices, the song playing here is told and theirs shown when nothing plays here, and the phone's
+// remote is obeyed (music, volume, Do Not Disturb, lock). Moving from the first version, hub.txt's hosts are reached
+// over TLS and the certificate the hub names on the first line this computer's own token opens is pinned from then
+// on. The phone's notifications, calls and battery still come by the first hub's line (phoneHub.js).
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
 
 import * as Asks from './phoneAsks.js';
-
-import {hubAddresses} from './phoneRules.js';
+import * as HubLink from './hubLink.js';
+import * as Transfers from './transfers.js';
 import {mediaMessage, remoteNowPlaying, remoteOnShow, taskActions, taskChanges, timerActions, timerKey,
     timerMessage, focusQuiet} from './syncRules.js';
 
-const CONFIG_DIR = GLib.build_filenamev([GLib.get_user_config_dir(), 'isle']);
+const {readConfig, writeConfig} = HubLink;
 const RETRY_SECONDS = 5;
 /** After isled is asked to follow the server, how long its changes are its answer, not news to tell. */
 const SETTLE_MS = 400;
-
-function path(name) {
-    return GLib.build_filenamev([CONFIG_DIR, name]);
-}
-
-function readConfig(name) {
-    try {
-        const [ok, bytes] = GLib.file_get_contents(path(name));
-        return ok ? new TextDecoder().decode(bytes) : '';
-    } catch {
-        return '';
-    }
-}
-
-function writeConfig(name, text) {
-    try {
-        GLib.mkdir_with_parents(CONFIG_DIR, 0o700);
-        // Tokens among them: for this user's eyes only.
-        GLib.file_set_contents_full(path(name), new TextEncoder().encode(text),
-            GLib.FileSetContentsFlags.CONSISTENT, 0o600);
-    } catch (e) {
-        console.warn(`Isle: ${name} not saved: ${e.message}`);
-    }
-}
+/** The commands this computer runs for the other devices (told to the hub: others are never sent here). */
+const ACCEPTS = ['media', 'volume', 'dnd', 'lock', 'open', 'clip', 'file', 'key', 'power', 'mixer'];
+/** Commands that hand this computer something or act on it: only from the person's own devices (owners). */
+const OWNERS_ONLY = new Set(['open', 'clip', 'file', 'key', 'power']);
+/** The hub closes a removed device's line with this. */
+const REMOVED = 4001;
 
 /** The Sync running, for the phone's line (phoneHub.js): what to ask the phone, whether to keep quiet. */
 let current = null;
@@ -53,6 +38,29 @@ let current = null;
 /** Asks the phone (`to` "phones"): answer or quieten its call, a reply to a message. */
 export function askPhone(name, args = {}) {
     current?._send({t: 'command', to: 'phones', name, args});
+}
+
+/** Who hears the phone's news that comes over protocol 2, in the first version's line's shape ({path, values}). */
+let phoneListener = null;
+
+export function onPhone(listener) {
+    phoneListener = listener;
+}
+
+/** Whether the hub's protocol 2 line is up: the phone's news comes by it, and the first version's line rests. */
+export function protocol2() {
+    return Boolean(current?._connection && current._me);
+}
+
+/** {path, values} as the first version's line said it: every value a string. */
+function told(path, data) {
+    const values = {};
+    for (const [key, value] of Object.entries(data ?? {})) {
+        if (value === null || value === undefined || typeof value === 'object')
+            continue;
+        values[key] = value === true ? '1' : value === false ? '0' : String(value);
+    }
+    phoneListener?.({path, values});
 }
 
 /** The devices online a file can go to, this one left out: {id, name, kind}. */
@@ -78,11 +86,16 @@ export class Sync {
         this._settings = {};
         // The banners as they were before a focus turned them off (only if this turned them off).
         this._bannersWere = null;
-        this._session = new Soup.Session({timeout: 10});
+        this._session = HubLink.session(10);
         // Files take longer than a message: their own session, minutes rather than seconds.
-        this._files = new Soup.Session({timeout: 600});
-        /** The address the line is up on ([host, port]): files go there too. */
+        this._files = HubLink.session(600);
+        /** The hub as last loaded, and the host the line is up on: files go there too. */
+        this._hub = null;
         this._reached = null;
+        /** Commands already run, by id (one delivered twice runs once). */
+        this._done = [];
+        /** The join requests asked about here, by id: their notifications. */
+        this._joinAsks = new Map();
         this._connection = null;
         this._cancellable = null;
         this._retry = 0;
@@ -127,6 +140,9 @@ export class Sync {
                 GLib.source_remove(source);
         }
         this._cancellable?.cancel();
+        for (const notification of this._joinAsks.values())
+            notification.destroy();
+        this._joinAsks.clear();
         this._connection?.close(Soup.WebsocketCloseCode.GOING_AWAY, null);
         this._connection = null;
         this._session.abort();
@@ -153,16 +169,18 @@ export class Sync {
     }
 
     async _connect() {
-        const addresses = hubAddresses(readConfig('hub.txt'));
-        if (addresses.length === 0) {
-            this._later(60);
+        const hub = HubLink.loadHub();
+        if (!hub) {
+            // Nothing to reach until this computer joins (Settings → Devices writes hub.json).
+            this._later(RETRY_SECONDS);
             return;
         }
-        const [host, port] = addresses[this._next++ % addresses.length];
-        const base = `http://${host}:${port}`;
-        let token = readConfig('sync-token.txt').trim();
+        this._hub = hub;
+        const host = hub.hosts[this._next++ % hub.hosts.length];
+        const base = `https://${HubLink.urlHost(host)}:${hub.port}`;
+        let token = HubLink.token();
         if (!token) {
-            token = await this._register(base);
+            token = await this._register(host, hub);
             if (this._destroyed)
                 return;
             if (!token) {
@@ -171,49 +189,51 @@ export class Sync {
             }
             writeConfig('sync-token.txt', token);
         }
-        const message = Soup.Message.new('GET', `${base}/v1/ws`);
+        const seen = {};
+        const message = HubLink.pin(Soup.Message.new('GET', `${base}/v1/ws`), hub.fingerprint, seen);
         message.get_request_headers().append('Authorization', `Bearer ${token}`);
         this._cancellable = new Gio.Cancellable();
         this._session.websocket_connect_async(message, null, null, GLib.PRIORITY_DEFAULT, this._cancellable,
             (session, result) => {
                 if (this._destroyed)
                     return;
+                let connection;
                 try {
-                    this._opened(session.websocket_connect_finish(result));
-                    this._reached = [host, port];
+                    connection = session.websocket_connect_finish(result);
                 } catch (e) {
-                    // Not known there any more: this computer joins again.
+                    // Not known there any more: removed there (or left).
                     if (message.get_status() === 401)
-                        writeConfig('sync-token.txt', '');
+                        this._removed();
                     this._later(RETRY_SECONDS);
+                    return;
                 }
+                if (!HubLink.pinned(message, hub.fingerprint, seen)) {
+                    connection.close(Soup.WebsocketCloseCode.POLICY_VIOLATION, null);
+                    this._later(RETRY_SECONDS);
+                    return;
+                }
+                this._seen = seen.fingerprint;
+                this._reached = host;
+                this._opened(connection);
             });
     }
 
-    /** This computer made a device of the server with the setup token (the first hub's); its own token. */
-    _register(base) {
+    /** The hub no longer knows this computer: a joined one joins again with a new code. */
+    _removed() {
+        writeConfig('sync-token.txt', '');
+        if (this._hub?.fingerprint)
+            HubLink.forgetHub();
+    }
+
+    /** This computer made a device of the hub with the first version's setup token (the first hub's); its own. */
+    async _register(host, hub) {
         const setup = readConfig('phone-token.txt').trim();
         if (setup.length < 16)
-            return Promise.resolve('');
+            return '';
         const name = readConfig('device-name.txt').trim() || GLib.get_host_name();
-        const message = Soup.Message.new('POST', `${base}/v1/register`);
-        message.get_request_headers().append('Authorization', `Bearer ${setup}`);
-        const body = new TextEncoder().encode(JSON.stringify({name, kind: 'gnome'}));
-        message.set_request_body_from_bytes('application/json', new GLib.Bytes(body));
-        return new Promise(resolve => {
-            this._session.send_and_read_async(message, GLib.PRIORITY_DEFAULT, null, (session, result) => {
-                try {
-                    const bytes = session.send_and_read_finish(result);
-                    if (message.get_status() !== 200) {
-                        resolve('');
-                        return;
-                    }
-                    resolve(JSON.parse(new TextDecoder().decode(bytes.toArray())).token ?? '');
-                } catch {
-                    resolve('');
-                }
-            });
-        });
+        const answer = await HubLink.request(this._session, host, hub.port, hub.fingerprint, 'POST', '/v1/register',
+            {auth: setup, body: {name, kind: 'gnome'}});
+        return answer.status === 200 ? answer.json?.token ?? '' : '';
     }
 
     _opened(connection) {
@@ -228,7 +248,10 @@ export class Sync {
                 console.warn(`Isle: sync message: ${e.message}`);
             }
         });
+        this._send({t: 'hello', platform: HubLink.platform(), app_version: HubLink.appVersion(), accepts: ACCEPTS});
         connection.connect('closed', () => {
+            if (connection.get_close_code() === REMOVED)
+                this._removed();
             if (this._connection !== connection)
                 return;
             this._connection = null;
@@ -237,6 +260,16 @@ export class Sync {
             this._showRemote();
             this._later(RETRY_SECONDS);
         });
+    }
+
+    /** Another device's battery, where the first version's line put it: the phone's, or a computer's. */
+    _battery(device) {
+        if (device.id === this._me || device.legacy || !Number.isInteger(device.battery))
+            return;
+        if (device.kind === 'phone')
+            told('/battery', {level: device.battery});
+        else
+            told('/device', {id: device.id, name: device.name, level: device.battery, charging: device.charging});
     }
 
     _send(message) {
@@ -252,6 +285,8 @@ export class Sync {
     _received(message) {
         switch (message.t) {
         case 'welcome':
+            if (!this._welcomed(message))
+                return;
             this._me = message.you?.id ?? '';
             this._offset = (message.server_ms ?? Date.now()) - Date.now();
             this._names = {};
@@ -259,6 +294,7 @@ export class Sync {
             for (const device of message.devices ?? []) {
                 this._names[device.id] = device.name;
                 this._peers[device.id] = device;
+                this._battery(device);
             }
             this._media = message.media ?? {};
             this._toldSong = '';
@@ -272,7 +308,13 @@ export class Sync {
             if (message.device?.id) {
                 this._names[message.device.id] = message.device.name;
                 this._peers[message.device.id] = message.device;
+                this._battery(message.device);
             }
+            break;
+        // The phone's notifications and calls, and the hub's own notes (a reminder, a low battery).
+        case 'event':
+            if (message.kind === 'note' || message.kind === 'call')
+                told(`/${message.kind}`, message.data);
             break;
         case 'device_removed':
             delete this._names[message.id];
@@ -296,14 +338,89 @@ export class Sync {
             else if (message.task)
                 this._tasksThere([message.task], false);
             break;
-        case 'command':
+        case 'command': {
+            if (message.id) {
+                if (this._done.includes(message.id))
+                    break;
+                this._done.push(message.id);
+                this._done.splice(0, Math.max(0, this._done.length - 200));
+            }
+            // A member's device (someone else's) may not hand this computer links, text, files or keys.
+            const role = this._peers[message.from]?.role ?? 'owner';
+            if (role !== 'owner' && OWNERS_ONLY.has(message.name))
+                break;
             this._command(message.name, message.args ?? {}, this._names[message.from] ?? 'другого устройства');
+            break;
+        }
+        case 'join_request':
+            this._askJoin(message);
+            break;
+        case 'join_done':
+            this._joinAsks.get(message.join_id)?.destroy();
+            this._joinAsks.delete(message.join_id);
             break;
         case 'settings':
             this._settings = message.data ?? {};
             this._quiet(focusQuiet(this._server, this._settings));
             break;
         }
+    }
+
+    /**
+     * The hub's welcome. Moved from the first version (no pin yet): pinned only if the hub names the certificate the
+     * line showed; else the line is closed.
+     */
+    _welcomed(message) {
+        const hub = this._hub;
+        if (!hub)
+            return false;
+        let changed = false;
+        if (!hub.fingerprint) {
+            const named = message.tls?.fingerprint ?? '';
+            if (!named || named !== this._seen) {
+                this._connection?.close(Soup.WebsocketCloseCode.POLICY_VIOLATION, null);
+                return false;
+            }
+            hub.fingerprint = named;
+            hub.port = message.tls?.port ?? hub.port;
+            hub.name = message.server?.name ?? 'Ondaero Hub';
+            changed = true;
+        }
+        const role = message.you?.role ?? 'owner';
+        if (hub.role !== role) {
+            hub.role = role;
+            changed = true;
+        }
+        if (changed)
+            HubLink.saveHub(hub);
+        // For Settings' Devices page: which one is this computer.
+        if (message.you?.id && readConfig('device-id.txt').trim() !== message.you.id)
+            writeConfig('device-id.txt', message.you.id);
+        return true;
+    }
+
+    /** A device asks to join: this owner is asked, with the number to compare, and the answer goes to the hub. */
+    _askJoin(request) {
+        if (!request.join_id || this._joinAsks.has(request.join_id))
+            return;
+        const check = String(request.check ?? '');
+        const source = MessageTray.getSystemSource();
+        const notification = new MessageTray.Notification({
+            source,
+            title: `\u201C${request.name ?? 'A device'}\u201D asks to join your devices`,
+            body: `It shows ${check.slice(0, 3)} ${check.slice(3)}. Allow it only if the number on it is the same.`,
+            urgency: MessageTray.Urgency.CRITICAL,
+            isTransient: false,
+        });
+        const answer = allow => {
+            this._joinAsks.delete(request.join_id);
+            HubLink.answerJoin(request.join_id, allow);
+        };
+        notification.addAction('Allow', () => answer(true));
+        notification.addAction('Deny', () => answer(false));
+        notification.connect('destroy', () => this._joinAsks.delete(request.join_id));
+        this._joinAsks.set(request.join_id, notification);
+        source.addNotification(notification);
     }
 
     // Following isled, telling the server
@@ -471,9 +588,11 @@ export class Sync {
             Asks.clip(args.text, from);
             break;
         case 'file': {
-            const [host, port] = this._reached ?? hubAddresses(readConfig('hub.txt'))[0] ?? [];
-            if (host)
-                Asks.download(this._files, `http://${host}:${port}`, readConfig('sync-token.txt').trim(), args.id, args.name, from);
+            const hub = this._hub;
+            if (this._reached && hub?.fingerprint) {
+                Asks.download(this._files, `https://${HubLink.urlHost(this._reached)}:${hub.port}`, HubLink.token(),
+                    args.id, args.name, from, hub.fingerprint, Number(args.size) || 0);
+            }
             break;
         }
         case 'key':
@@ -502,35 +621,58 @@ export class Sync {
     _sendFile(uri, to) {
         const file = Gio.File.new_for_uri(uri);
         const name = file.get_basename();
-        const device = this._names[to] ?? 'устройство';
-        const [host, port] = this._reached ?? hubAddresses(readConfig('hub.txt'))[0] ?? [];
-        if (!host || !this._online) {
-            Asks.tell(`Не отправлено на «${device}»`, `${name} · нет связи с сервером`, {tone: 'bad'});
+        const device = this._names[to] ?? 'device';
+        const hub = this._hub;
+        const transfer = Transfers.start({way: 'out', name, peer: device});
+        const failed = why => {
+            console.warn(`Ondaero: file not sent: ${why}`);
+            Transfers.finish(transfer, false);
+            Asks.tellTransfer(transfer);
+        };
+        if (!this._reached || !hub?.fingerprint || !this._online) {
+            failed('no line to the hub');
             return;
         }
-        Asks.tell(`Отправляю на «${device}»`, `${name} · загружаю…`);
+        Asks.tellTransfer(transfer);
         file.load_contents_async(null, (_file, result) => {
             let bytes;
             try {
                 [, bytes] = file.load_contents_finish(result);
             } catch (e) {
-                Asks.tell(`Не отправлено на «${device}»`, `${name} · не получилось прочитать файл`, {tone: 'bad'});
+                failed(e.message);
                 return;
             }
-            const message = Soup.Message.new('POST', `http://${host}:${port}/v1/files?name=${encodeURIComponent(name)}`);
-            message.request_headers.append('Authorization', `Bearer ${readConfig('sync-token.txt').trim()}`);
+            Transfers.progress(transfer, 0, bytes.length);
+            const message = HubLink.pin(Soup.Message.new('POST',
+                `https://${HubLink.urlHost(this._reached)}:${hub.port}/v1/files?name=${encodeURIComponent(name)}`),
+            hub.fingerprint);
+            message.request_headers.append('Authorization', `Bearer ${HubLink.token()}`);
             message.set_request_body_from_bytes('application/octet-stream', new GLib.Bytes(bytes));
+            // How far, as its body goes: at most every 150 ms.
+            let sent = 0;
+            let told = 0;
+            message.connect('wrote-body-data', (_message, length) => {
+                sent += length;
+                const now = Date.now();
+                if (now - told < 150)
+                    return;
+                told = now;
+                Transfers.progress(transfer, sent, bytes.length);
+                Asks.tellTransfer(transfer);
+            });
             this._files.send_and_read_async(message, GLib.PRIORITY_DEFAULT, null, (_session, done) => {
                 try {
                     const answer = this._files.send_and_read_finish(done);
+                    if (!HubLink.pinned(message, hub.fingerprint))
+                        throw new Error('not the hub this computer is with');
                     if (message.get_status() !== Soup.Status.OK)
                         throw new Error(`HTTP ${message.get_status()}`);
                     const put = JSON.parse(new TextDecoder().decode(answer.toArray()));
                     this._send({t: 'command', to, name: 'file', args: {id: put.id, name: put.name ?? name, size: put.size ?? bytes.length}});
-                    Asks.tell(`Отправлено на «${device}»`, `${name} · ждёт там в «Загрузках»`, {tone: 'good'});
+                    Transfers.finish(transfer, true);
+                    Asks.tellTransfer(transfer);
                 } catch (e) {
-                    console.warn(`Isle: file not sent: ${e.message}`);
-                    Asks.tell(`Не отправлено на «${device}»`, `${name} · сервер не принял файл`, {tone: 'bad'});
+                    failed(e.message);
                 }
             });
         });

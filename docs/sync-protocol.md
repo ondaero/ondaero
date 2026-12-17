@@ -1,5 +1,9 @@
 # Isle Sync — протокол (v1)
 
+> **Устарело.** Это протокол 1 прежнего хаба на Python. Сейчас устройства работают по протоколу 2 через
+> [ondaero-hub](https://github.com/ondaero/ondaero-hub) — описание в его
+> [docs/protocol.md](https://github.com/ondaero/ondaero-hub/blob/main/docs/protocol.md). Ниже — для истории.
+
 Сервер — `hub/isle_hub` (`python3 -m isle_hub`). Замысел — [sync.md](sync.md).
 
 ## Устройство и его токен
