@@ -31,6 +31,8 @@ import {refreshClocks} from './wallClock.js';
 import {NotificationCenter, holdBanners} from './notifications.js';
 import {PrivacyMonitor} from './privacy.js';
 import {PeekView} from './peek.js';
+import {PhoneHub} from './phoneHub.js';
+import {Sync} from './sync.js';
 import {pageOrder} from './pageOrder.js';
 import * as Playback from './playback.js';
 import {KeyboardWatcher, OsdHook, REACH_PX, TopBar, windowAtTop} from './shell.js';
@@ -38,6 +40,8 @@ import {ShelfHelper} from './shelfHelper.js';
 import {isShelfCopy, saveToDownloads, showInFiles} from './downloads.js';
 import {AppsPage} from './pages/apps.js';
 import {CallPage} from './pages/call.js';
+import {ReplyPage} from './pages/reply.js';
+import {setReplying, setTelling} from './phoneAsks.js';
 import {CalendarPage} from './pages/calendar.js';
 import {DevicesPage} from './pages/devices.js';
 import {HomePage} from './pages/home.js';
@@ -437,6 +441,20 @@ export class Controller {
         this._connectSignals();
         this._keyboard = new KeyboardWatcher();
         this._keyboard.connect('caps-lock', (_watcher, on) => this._postSystemAlert(Alerts.capsLock(on), 'caps-lock'));
+        // The layout switched: shown with Caps Lock's alert, under its switch.
+        this._keyboard.connect('layout', (_watcher, name, short) =>
+            this._postSystemAlert(Alerts.layout(name, short), 'caps-lock'));
+        // The phone's notifications and calls through the Isle hub (hub.txt); a notification waits out Do Not Disturb,
+        // a call doesn't.
+        this._phoneHub = new PhoneHub(alert => {
+            if (alert.key === 'phone-note' && this._notifications.dnd)
+                return;
+            this._post(alert);
+        }, key => this._withdrawAlert(key));
+        // The timer, the to-dos and the music shared with the other devices, and the phone's remote (Isle Sync).
+        this._sync = new Sync(this._daemon);
+        // Files and text sent or received: said on the island, who to whom.
+        setTelling(alert => this._post(alert));
         this._osd = new OsdHook((icon, label, level, maxLevel, displays) => this._showOsd(icon, label, level, maxLevel, displays));
         this._watchIdle();
         this._installedApps = new InstalledApps();
@@ -448,6 +466,12 @@ export class Controller {
         });
         this._syncVoiceEnabled();
         this._bindPageShortcuts();
+        // «Ответить» on a phone's message: the island opens on the reply page (pages/reply.js).
+        setReplying((message, send) => {
+            this._expanded.pageNamed('reply').ask(message, send);
+            this.expand('reply');
+            this._holdOpen();
+        });
         this._syncUsage();
         this._syncEventAlerts();
         this._syncPages();
@@ -463,6 +487,7 @@ export class Controller {
     _pageMakers() {
         const size = {height: PAGE_HEIGHT};
         return [
+            () => new ReplyPage(this._daemon, size),
             () => new CallPage(this._daemon, this._call, this._privacy, this._settings, size),
             () => new HomePage(this._daemon, this._notifications, this._settings, size),
             () => new MediaPage(this._daemon, this._audio, this._settings, size),
@@ -1419,7 +1444,7 @@ export class Controller {
 
     /** The tabs' order (Settings → Island → Pages): the call's first, then as set, else Isle's own order. */
     _tabOrder() {
-        return ['call', ...pageOrder(this._settings.get_strv('page-order'))];
+        return ['reply', 'call', ...pageOrder(this._settings.get_strv('page-order'))];
     }
 
     /** The pages left out in Settings lose their tabs; the Calendar page's world clocks as Settings say. */
@@ -1434,7 +1459,7 @@ export class Controller {
                 page.hidden = !this._settings.get_boolean('devices-page');
             else if (page.name === 'system')
                 page.hidden = !this._settings.get_boolean('system-enabled');
-            else if (page.name !== 'call' && page.name !== 'usage')
+            else if (page.name !== 'call' && page.name !== 'usage' && page.name !== 'reply')
                 page.hidden = hidden.includes(page.name);
         }
         this._syncUnseen();
@@ -3205,7 +3230,7 @@ export class Controller {
             this._syncAssistantBusy();
             return;
         }
-        const why = error || (this._daemon.running ? 'Isle couldn’t take that' : 'Isle’s service isn’t running');
+        const why = error || (this._daemon.running ? 'Ondaero couldn’t take that' : 'Ondaero’s service isn’t running');
         this._listenSent = false;
         this._voice.setState({phase: 'error', error: why, hint: this._askAgainHint});
         this._setKeyboard(false);
@@ -3332,7 +3357,7 @@ export class Controller {
                 this._voiceTurn = state.turn ?? 0;
                 this._voiceStep = state.step ?? 0;
                 if (state.phase === 'acting') {
-                    const detail = 'Isle was restarted (the screen locked) while this ran; it may not have happened';
+                    const detail = 'Ondaero was restarted (the screen locked) while this ran; it may not have happened';
                     this._daemon.call('assistant', 'Results', state.step,
                         JSON.stringify((state.actions ?? []).map(action => ({type: action.type, ok: false, detail}))));
                 }
@@ -3609,13 +3634,13 @@ export class Controller {
         if (this._voiceInBackground) {
             this._voiceInBackground = false;
             this._syncAssistantBusy();
-            this._post(Alerts.assistant({phase: 'error', error: 'Isle restarted', hint: this._askAgainHint},
+            this._post(Alerts.assistant({phase: 'error', error: 'Ondaero restarted', hint: this._askAgainHint},
                 () => this._openVoice()));
             return;
         }
         if (!this._voiceOpen || !['listening', ...VOICE_WORKING].includes(this._voice.phase))
             return;
-        this._voice.setState({phase: 'error', error: 'Isle restarted', hint: this._askAgainHint});
+        this._voice.setState({phase: 'error', error: 'Ondaero restarted', hint: this._askAgainHint});
         this._setKeyboard(false);
         this._render();
         this._scheduleVoiceClose(VOICE_ERROR_MS);
@@ -3811,6 +3836,8 @@ export class Controller {
         this._releaseScanout();
         this._osd.destroy();
         this._keyboard.destroy();
+        this._phoneHub.destroy();
+        this._sync.destroy();
         this._shelfHelper.destroy();
         this._reminders.destroy();
         // Ending focus mode can turn Do Not Disturb off, which the views
@@ -3897,6 +3924,8 @@ export class Controller {
         this._sayPresent(false);
         // The views are the island's once it is on screen (see `_buildIsland`); before, each goes by itself.
         if (!this._island?.get_parent()) {
+            setReplying(null);
+        setTelling(null);
             for (const view of [this._compact, ...this._peeks ?? [], this._voice, this._expanded])
                 view?.destroy();
             if (!this._expanded)

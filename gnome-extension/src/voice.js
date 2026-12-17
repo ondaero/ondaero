@@ -1575,7 +1575,7 @@ const ACTIONS = {
     // closed); run, it starts as a systemd unit of its own, which isled follows to its end.
     run: async (action, {decide}) => {
         if (!runnable(action, shellUser()))
-            return failed('Isle refused to start it: it was not the command shown');
+            return failed('Ondaero refused to start it: it was not the command shown');
         const answer = await decide(action);
         if (answer === 'unanswered')
             return failed('no answer in time');

@@ -32,7 +32,7 @@ pub fn question(key: Key) -> Option<Question> {
         ),
         Key::ResetSettings => (
             "Reset every setting?",
-            "Back to how Isle came, the Timer\u{2019}s lengths too; your data stays",
+            "Back to how Ondaero came, the Timer\u{2019}s lengths too; your data stays",
             "Reset",
         ),
         _ => return None,

@@ -19,6 +19,13 @@ mod copies;
 mod decision;
 mod desk;
 mod devices;
+pub(crate) mod dongles;
+mod ru;
+mod gcal;
+mod phonecall;
+mod sync;
+mod remote;
+mod mixer;
 mod field;
 mod focus;
 mod fullscreen;
@@ -169,10 +176,14 @@ const WINDOWS_11: u32 = 22000;
 const WINDOWS_10: u32 = 19041;
 
 /// The slider held and dragged: the song's place, or the volume.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Slide {
     Seek,
     Level,
+    /// An app's own volume in the mixer (its program's key).
+    App(String),
+    /// A slider on the Mixer page.
+    Mixer(pages::mixer::Who),
 }
 
 struct App {
@@ -217,6 +228,8 @@ struct App {
     reminders: reminders::Service,
     shelf: shelf::Service,
     calendar: calendar::Service,
+    phonecall: phonecall::Service,
+    sync: sync::Service,
     apps: apps::Service,
     devices: devices::Service,
     usage: usage::Service,
@@ -317,9 +330,9 @@ pub fn run() {
             MessageBoxW(
                 None,
                 w!(
-                    "Isle needs Windows 10 or 11.\n\nIsle runs on Windows 11, and on Windows 10 from version 2004. On this computer, Windows is older."
+                    "Ondaero needs Windows 10 or 11.\n\nOndaero runs on Windows 11, and on Windows 10 from version 2004. On this computer, Windows is older."
                 ),
-                w!("Isle"),
+                w!("Ondaero"),
                 MB_OK | MB_ICONINFORMATION,
             );
         }
@@ -388,7 +401,7 @@ fn cannot_start(error: &windows::core::Error) {
         MessageBoxW(
             None,
             &HSTRING::from(words),
-            w!("Isle"),
+            w!("Ondaero"),
             MB_OK | MB_ICONWARNING,
         );
     }
@@ -484,6 +497,8 @@ unsafe fn start() -> windows::core::Result<App> {
     let reminders = reminders::Service::start(hwnd, &dir);
     let shelf = shelf::Service::start(hwnd, &dir);
     let calendar = calendar::Service::start(hwnd, &dir);
+    let phonecall = phonecall::Service::start(hwnd);
+    let sync = sync::Service::start(hwnd, &dir);
     let apps = apps::Service::start(hwnd, &dir);
     let devices = devices::Service::start(hwnd, &dir);
     let usage = usage::Service::start(hwnd, &dir);
@@ -509,6 +524,8 @@ unsafe fn start() -> windows::core::Result<App> {
         reminders,
         shelf,
         calendar,
+        phonecall,
+        sync,
         apps,
         devices,
         usage,
@@ -655,7 +672,7 @@ unsafe fn settings_window_handle() -> windows::core::Result<HWND> {
         CreateWindowExW(
             WS_EX_NOREDIRECTIONBITMAP,
             class,
-            w!("Isle Settings"),
+            w!("Ondaero Settings"),
             WS_OVERLAPPEDWINDOW,
             x,
             y,
@@ -1087,6 +1104,12 @@ impl App {
                 let held = match &self.pressed {
                     Some((_, Action::Seek(_))) => Some(Slide::Seek),
                     Some((_, Action::Music(pages::music::Ask::Level(_)))) => Some(Slide::Level),
+                    Some((_, Action::Music(pages::music::Ask::AppLevel(key, _)))) => {
+                        Some(Slide::App(key.clone()))
+                    }
+                    Some((_, Action::Mixer(pages::mixer::Ask::Level(who, _)))) => {
+                        Some(Slide::Mixer(who.clone()))
+                    }
                     _ => None,
                 };
                 if self.island.state == State::Open
@@ -1130,7 +1153,10 @@ impl App {
                     && std::mem::discriminant(&was) == std::mem::discriminant(&action)
                     && (matches!(
                         action,
-                        Action::Seek(_) | Action::Music(pages::music::Ask::Level(_))
+                        Action::Seek(_)
+                            | Action::Music(pages::music::Ask::Level(_))
+                            | Action::Music(pages::music::Ask::AppLevel(..))
+                            | Action::Mixer(pages::mixer::Ask::Level(..))
                     ) || was == action)
                 {
                     self.act(action);
@@ -1160,6 +1186,25 @@ impl App {
                 {
                     let level = self.island.music.volume.map_or(0.0, |v| v.level);
                     audio::set_level(level + if delta > 0 { 0.05 } else { -0.05 });
+                    self.audio_read();
+                    let _ = self.island.draw(&self.graphics);
+                    return done;
+                }
+                if self.mixer_wheel(delta, f64::from(at.x), f64::from(at.y)) {
+                    return done;
+                }
+                // On an app's slider in the mixer: 5% a notch too.
+                if self.island.shows(pages::Kind::Music)
+                    && let Some(key) = self.island.music.app_over(f64::from(at.x), f64::from(at.y))
+                {
+                    let level = self
+                        .island
+                        .music
+                        .apps
+                        .iter()
+                        .find(|a| a.key == key)
+                        .map_or(0.0, |a| if a.muted { 0.0 } else { a.level });
+                    audio::set_app_level(&key, (level + if delta > 0 { 0.05 } else { -0.05 }).clamp(0.0, 1.0));
                     self.audio_read();
                     let _ = self.island.draw(&self.graphics);
                     return done;
@@ -1198,18 +1243,12 @@ impl App {
                 done
             }
             media::MEDIA_MESSAGE => {
-                // The players for the switch, and their icons (for the switch and the cover's badge).
-                self.island.music.running = self.media.players();
-                self.player_logos();
-                let playing = self.media.now();
-                let held = self.island.held();
-                // The island has the new song (its cover) before its alert shows.
-                let _ = self
-                    .island
-                    .set_playing(&self.graphics, playing.clone(), &self.settings);
-                self.tell_song(playing.as_ref());
-                self.lyrics_track(held);
-                self.follow_ticks();
+                self.sync_song();
+                self.playing_changed();
+                done
+            }
+            sync::MESSAGE => {
+                self.sync_message();
                 done
             }
             lyrics::MESSAGE => {
@@ -1242,6 +1281,10 @@ impl App {
             }
             call::MESSAGE => {
                 self.call_message(wparam, lparam);
+                done
+            }
+            phonecall::MESSAGE => {
+                self.phonecall_message();
                 done
             }
             usage::MESSAGE => {
@@ -1328,6 +1371,10 @@ impl App {
                 self.calendar_timer(wparam.0);
                 done
             }
+            WM_TIMER if wparam.0 == mixer::TIMER => {
+                self.mixer_timer();
+                done
+            }
             WM_TIMER if apps::TIMERS.contains(&wparam.0) => {
                 self.apps_timer(wparam.0);
                 done
@@ -1403,7 +1450,7 @@ impl App {
                         if self.island.hidden && !self.settings.alerts_over_fullscreen {
                             tray::note(
                                 self.tray.menu_owner(),
-                                &format!("Isle {version} is out"),
+                                &format!("Ondaero {version} is out"),
                                 "Update from Isle's icon in the notification area, or in Settings.",
                             );
                         } else {
@@ -1411,7 +1458,7 @@ impl App {
                                 key: "update",
                                 motion: Some(crate::motion::IconMotion::Bounce),
                                 lead: Lead::Icon("isle-update-symbolic"),
-                                title: format!("Isle {version} is out"),
+                                title: format!("Ondaero {version} is out"),
                                 subtitle: "Update in a click; your things stay".into(),
                                 tone: Some(crate::look::GREEN),
                                 action: Some(("Update", Action::Update)),
@@ -1841,7 +1888,10 @@ impl App {
                     None => self.open(),
                 }
             }
-            Action::Media(command) => self.media.ask(command),
+            Action::Media(command) => match self.sync.shown.clone() {
+                Some(device) => self.remote_media(&device, &command),
+                None => self.media.ask(command),
+            },
             Action::Seek(fraction) => {
                 if let Some(length) = self.media.now().map(|p| p.length_ms) {
                     self.media.ask(media::Command::Seek(fraction * length));
@@ -1853,8 +1903,14 @@ impl App {
             Action::Calendar(ask) => self.calendar_ask(ask),
             Action::Apps(ask) => self.apps_ask(ask),
             Action::Devices(ask) => self.devices_ask(ask),
+            Action::Mixer(ask) => self.mixer_ask(ask),
             Action::Usage(ask) => self.usage_ask(ask),
             Action::Call(ask) => self.call_ask(ask),
+            Action::PhoneReject => self.devices.reject_call(),
+            Action::PhoneAnswer => Self::ask_phone("answer", serde_json::json!({})),
+            Action::PhoneSilence => Self::ask_phone("silence", serde_json::json!({})),
+            Action::PhoneReply(key, who, said) => self.reply_open(key, who, said),
+            Action::Reply(ask) => self.reply_ask(ask),
             Action::Decide(index) => self.decide(index),
             Action::Agents(ask) => self.agents_ask(ask),
             Action::Assistant(ask) => self.assistant_ask(ask),
@@ -1907,6 +1963,30 @@ impl App {
         }
     }
 
+    /// What plays changed, here or on another device: the island shows the song playing here, else one another
+    /// device plays (Isle Sync), else the one paused here.
+    pub(super) fn playing_changed(&mut self) {
+        // The players for the switch, and their icons (for the switch and the cover's badge).
+        self.island.music.running = self.media.players();
+        self.player_logos();
+        let here = self.media.now();
+        let there = self.remote_playing();
+        let (playing, shown) = match (here, there) {
+            (Some(here), _) if here.playing => (Some(here), None),
+            (here, Some((device, there))) if there.playing || here.is_none() => (Some(there), Some(device)),
+            (here, _) => (here, None),
+        };
+        self.sync.shown = shown;
+        let held = self.island.held();
+        // The island has the new song (its cover) before its alert shows.
+        let _ = self
+            .island
+            .set_playing(&self.graphics, playing.clone(), &self.settings);
+        self.tell_song(playing.as_ref());
+        self.lyrics_track(held);
+        self.follow_ticks();
+    }
+
     /// The timer changed: saved, shown, and its phase's end awaited.
     fn timer_changed(&mut self) {
         if self.timer.save(&self.timer_path).is_err() {
@@ -1932,6 +2012,7 @@ impl App {
         }
         self.follow_ticks();
         self.focus_hint();
+        self.sync_timer();
     }
 
     /// What one of the Timer page's fields said (a length's number, typed in): Enter and a press elsewhere keep what
@@ -2249,7 +2330,18 @@ impl App {
     /// The held slider follows the pointer to `x` (the window's pixels): the volume changes as it goes, the song's
     /// place shows under the pointer and is asked for once, when let go (`released`), as GNOME's sliders do.
     fn slide_to(&mut self, x: i32, released: bool) {
-        match self.slide {
+        match self.slide.clone() {
+            Some(Slide::Mixer(who)) => {
+                let level = self.island.mixer.level_at(&who, f64::from(x));
+                self.mixer_level(&who, level);
+            }
+            Some(Slide::App(key)) => {
+                let level = self.island.music.app_level_at(&key, f64::from(x));
+                if level.is_finite() {
+                    audio::set_app_level(&key, level);
+                    self.audio_read();
+                }
+            }
             Some(Slide::Seek) => {
                 let fraction = self.island.music.seek_at(f64::from(x));
                 self.island.music.scrub = (!released).then_some(fraction);
@@ -2307,6 +2399,7 @@ impl App {
                 self.settings.hide_in_fullscreen = !self.settings.hide_in_fullscreen
             }
             Choice::StartWithWindows => tray::set_starts_with_windows(!tray::starts_with_windows()),
+            Choice::SendToPhone => self.send_clipboard_to_phone(),
             Choice::Quit => {
                 // Settings closed as itself (where it was kept), what is unsaved written; then the island's
                 // window goes, and with it the loop (`run` lets the rest go).

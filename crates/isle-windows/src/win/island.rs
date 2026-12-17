@@ -391,6 +391,8 @@ pub struct Island {
     pub calendar: CalendarPage,
     pub apps: AppsPage,
     pub devices: DevicesPage,
+    pub mixer: super::pages::mixer::MixerPage,
+    pub reply: super::pages::reply::ReplyPage,
     pub usage: UsagePage,
     pub call: CallPage,
     /// The pages Settings leaves out (their names in `hidden-pages`).
@@ -592,6 +594,8 @@ impl Island {
             calendar: CalendarPage::new(),
             apps: AppsPage::default(),
             devices: DevicesPage::default(),
+            mixer: Default::default(),
+            reply: Default::default(),
             usage: UsagePage::default(),
             call: CallPage::new(hwnd, settings.call_preview),
             left_out: settings.hidden_pages.clone(),
@@ -1714,6 +1718,7 @@ impl Island {
             Kind::Reminders if self.switch.is_none() => self.reminders.wheel(delta, x, y),
             Kind::Apps if self.switch.is_none() => self.apps.scroll(delta),
             Kind::Devices if self.switch.is_none() => self.devices.scroll(delta),
+            Kind::Mixer if self.switch.is_none() => self.mixer.scroll(delta),
             Kind::Music | Kind::Usage if self.switch.is_none() => {
                 let now = Instant::now();
                 // What they move glides there on the frame loop.
@@ -1803,6 +1808,12 @@ impl Island {
             Action::Seek(_) => Action::Seek(self.music.seek_at(x)),
             Action::Music(music::Ask::Level(_)) => {
                 Action::Music(music::Ask::Level(self.music.level_at(x)))
+            }
+            Action::Mixer(super::pages::mixer::Ask::Level(who, _)) => Action::Mixer(
+                super::pages::mixer::Ask::Level(who.clone(), self.mixer.level_at(who, x)),
+            ),
+            Action::Music(music::Ask::AppLevel(key, _)) => {
+                Action::Music(music::Ask::AppLevel(key.clone(), self.music.app_level_at(key, x)))
             }
             other => other.clone(),
         })
@@ -2610,6 +2621,8 @@ impl Island {
             Kind::Calendar => self.calendar.draw(cx, area, self.hours.twelve),
             Kind::Apps => self.apps.draw(cx, area),
             Kind::Devices => self.devices.draw(cx, area),
+            Kind::Mixer => self.mixer.draw(cx, area),
+            Kind::Reply => self.reply.draw(cx, area),
             Kind::Usage => self.usage.draw(cx, area),
             Kind::Call => self.call.draw(cx, area),
         }
@@ -2633,6 +2646,8 @@ impl Island {
                 Kind::Calendar => self.calendar.available(),
                 Kind::Apps => self.apps.available(),
                 Kind::Devices => self.devices.available(),
+                Kind::Mixer => self.mixer.available(),
+                Kind::Reply => self.reply.available(),
                 Kind::Usage => self.usage.available(),
                 Kind::Call => self.call.available(),
             })
@@ -2716,6 +2731,8 @@ impl Island {
             Kind::Calendar => self.calendar.ticks(),
             Kind::Apps => self.apps.ticks(),
             Kind::Devices => self.devices.ticks(),
+            Kind::Mixer => self.mixer.ticks(),
+            Kind::Reply => false,
             Kind::Usage => self.usage.ticks(),
             Kind::Call => self.call.ticks(),
         }
@@ -4173,13 +4190,14 @@ impl Island {
     /// Whether `kind`'s page has something new (its tab's dot).
     fn has_news(&self, kind: Kind) -> bool {
         match kind {
-            Kind::Home | Kind::Music | Kind::Timer | Kind::Call => false,
+            Kind::Home | Kind::Music | Kind::Timer | Kind::Call | Kind::Reply => false,
             Kind::Notifications => self.notifications.news(),
             Kind::Reminders => self.reminders.news(),
             Kind::Shelf => self.shelf.news(),
             Kind::Calendar => self.calendar.news(),
             Kind::Apps => self.apps.news(),
             Kind::Devices => self.devices.news(),
+            Kind::Mixer => self.mixer.news(),
             Kind::Usage => self.usage.news(),
         }
     }

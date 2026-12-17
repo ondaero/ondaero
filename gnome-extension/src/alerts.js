@@ -104,6 +104,20 @@ export function capsLock(on) {
     };
 }
 
+/** The keyboard layout switched: its name ("Русская") and short name ("ru"), as GNOME gives them. */
+export function layout(name, short) {
+    return {
+        key: 'keyboard',
+        priority: 'instant',
+        transient: true,
+        icon: 'isle-keyboard-symbolic',
+        title: name,
+        status: (short || '').toUpperCase(),
+        tone: 'neutral',
+        duration: OSD_DURATION,
+    };
+}
+
 /** A `SystemEvent` from the daemon, or null if it is not worth showing. */
 export function system(event) {
     switch (event.kind) {
@@ -672,7 +686,7 @@ export function taskAsks(card, look, answer) {
         key: `task-ask:${card.id}`,
         bot: {look, glyph: '!'},
         title: card.why,
-        subtitle: card.risks?.includes('root') ? 'Isle wants to run this · asks for your password' : 'Isle wants to run this',
+        subtitle: card.risks?.includes('root') ? 'Ondaero wants to run this · asks for your password' : 'Ondaero wants to run this',
         code: card.command,
         tone: 'warn',
         glow: look.palette.glow,
@@ -692,7 +706,7 @@ export function agentConnected(provider, look, settings) {
         key: `agent-connected:${provider}`,
         bot: {look, glyph: 'check', form: 'success'},
         title: `${AGENT_APPS[provider]} is connected`,
-        subtitle: provider === 'codex' ? 'In Codex, type /hooks once and allow Isle' : 'Answer it from here when it asks',
+        subtitle: provider === 'codex' ? 'In Codex, type /hooks once and allow Ondaero' : 'Answer it from here when it asks',
         tone: 'good',
         actions: [
             {label: 'Settings', callback: settings},
@@ -740,7 +754,7 @@ export function update(version, open, packaged = false) {
         key: 'update',
         icon: 'software-update-available-symbolic',
         motion: 'bounce',
-        title: `Isle ${version} is out`,
+        title: `Ondaero ${version} is out`,
         subtitle: packaged ? 'Update its package to get it' : 'Update in a click; your things stay',
         tone: 'good',
         action: {label: 'Update', callback: open},
@@ -754,7 +768,7 @@ export function serviceDown(restart) {
         key: 'service-down',
         icon: 'dialog-warning-symbolic',
         motion: 'shake',
-        title: 'Isle’s service isn’t running',
+        title: 'Ondaero’s service isn’t running',
         subtitle: 'Music, timer and reminders need it',
         tone: 'bad',
         action: {label: 'Restart', callback: restart},
@@ -799,8 +813,8 @@ export function assistant(state, open) {
         title: text,
         // An answer may take three lines, so a question at its end still shows.
         titleLines: 3,
-        subtitle: failed ? state.hint ?? '' : 'Isle Assistant',
-        cutSubtitle: failed ? undefined : 'Isle Assistant · Click to read more',
+        subtitle: failed ? state.hint ?? '' : 'Ondaero Assistant',
+        cutSubtitle: failed ? undefined : 'Ondaero Assistant · Click to read more',
         tone: failed ? 'bad' : 'good',
         // Long enough to read, as the open island gives it.
         duration: Math.min(ANSWER_MAX_DURATION, STATUS_DURATION + 45 * text.length),

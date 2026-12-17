@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Tells the Isle hub this computer's battery, so every Isle shows it on its Devices page:
+# on a change, and every 2 minutes anyway (a computer not heard from in 10 minutes is shown no more).
+# The hub's addresses: ~/.config/isle/hub.txt; the token: ~/.config/isle/phone-token.txt; the name shown:
+# ~/.config/isle/device-name.txt (else the host name).
+set -u
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/isle"
+id="$(hostname -s | tr -cd 'A-Za-z0-9-' | cut -c1-30)"
+last=""
+sent=0
+while true; do
+    bat="$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -n1)"
+    if [ -n "$bat" ] && [ -r "$conf/phone-token.txt" ] && [ -r "$conf/hub.txt" ]; then
+        level="$(cat "$bat/capacity")"
+        case "$(cat "$bat/status")" in Charging|Full) charging=1 ;; *) charging=0 ;; esac
+        now="$(date +%s)"
+        if [ "$level/$charging" != "$last" ] || [ $((now - sent)) -ge 120 ]; then
+            name="$(cat "$conf/device-name.txt" 2>/dev/null || echo "$id")"
+            token="$(tr -d '\r\n' < "$conf/phone-token.txt")"
+            while read -r hub; do
+                hub="${hub%%#*}"; hub="${hub//[[:space:]]/}"; hub="${hub%/}"
+                [ -n "$hub" ] || continue
+                case "$hub" in http*) ;; *) hub="http://$hub" ;; esac
+                if curl -fsS -m 5 -o /dev/null -G "$hub/device" --data-urlencode "token=$token" \
+                    --data-urlencode "id=$id" --data-urlencode "name=$name" \
+                    --data-urlencode "level=$level" --data-urlencode "charging=$charging"; then
+                    last="$level/$charging"; sent="$now"; break
+                fi
+            done < "$conf/hub.txt"
+        fi
+    fi
+    sleep 20
+done

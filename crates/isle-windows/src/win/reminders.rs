@@ -66,7 +66,7 @@ const EPOCH_TICKS: u64 = 116_444_736_000_000_000;
 
 pub struct Service {
     /// The Reminders page's list (todo.json), and the timed reminders (reminders.json), beside Settings.
-    todo: Kept<TodoList>,
+    pub(super) todo: Kept<TodoList>,
     timed: Kept<Reminders>,
     /// Due reminders handed to the island as alerts and not yet seen on it.
     posted: Vec<u64>,
@@ -346,7 +346,7 @@ impl App {
     }
 
     /// The list changed: saved, and shown.
-    fn reminders_saved(&mut self) {
+    pub(super) fn reminders_saved(&mut self) {
         self.reminders.save_todo();
         self.reminders_show();
     }
@@ -354,6 +354,8 @@ impl App {
     fn reminders_show(&mut self) {
         self.island.reminders.set_list(&self.reminders.todo.value);
         self.island.changed(&self.graphics, &self.settings);
+        // The other devices told of what changed (Isle Sync).
+        self.sync_tasks();
     }
 
     /// Those ticked that folded away are done (tasks.js's SetDone after LEAVE_MS); the next one awaited.
@@ -536,6 +538,11 @@ impl Service {
 
     fn save_todo(&self) {
         let _ = self.todo.save();
+    }
+
+    /// Saved now (the shared ids just given).
+    pub(super) fn save_todo_now(&self) {
+        self.save_todo();
     }
 
     /// A timed reminder was on screen: kept no longer (isled's `Dismiss`).

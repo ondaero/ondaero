@@ -23,6 +23,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{GUID, HSTRING, IInspectable, Interface};
 
 use super::App;
+use super::dongles::Dongles;
 use super::alert::{Alert, Lead};
 use super::island::now_ms;
 use super::pages::Kind;
@@ -69,6 +70,8 @@ pub struct Service {
     notices: Vec<HPOWERNOTIFY>,
     /// The camera's and the microphone's record, watched while the privacy dots are on.
     privacy: Option<Privacy>,
+    /// Devices on a 2.4G receiver of their own (a mouse, a keyboard), their battery asked in the maker's protocol.
+    dongles: Dongles,
 }
 
 /// A paired device as Windows lists it.
@@ -97,7 +100,6 @@ struct Seen {
 impl Service {
     /// Starts it for the island's window `hwnd`, its files in `dir` (beside Settings).
     pub fn start(hwnd: HWND, dir: &Path) -> Self {
-        let _ = dir;
         let notices = [POWER_SOURCE, PERCENTAGE]
             .iter()
             .filter_map(|guid| unsafe {
@@ -115,7 +117,16 @@ impl Service {
             power,
             notices,
             privacy: None,
+            dongles: Dongles::start(dir, {
+                let window = hwnd.0 as isize;
+                move || tell(window)
+            }),
         }
+    }
+
+    /// The phone declines the call ringing, through the hub.
+    pub fn reject_call(&self) {
+        self.dongles.reject_call();
     }
 
     /// Watches what uses the camera and the microphone while `on` (the privacy dots shown), and nothing otherwise.
@@ -127,6 +138,7 @@ impl Service {
 
     /// Watches the paired devices (or stops): only while the page or a Bluetooth alert wants them.
     fn watch(&mut self, on: bool) {
+        self.dongles.set_on(on);
         if on == !self.watchers.is_empty() {
             return;
         }
@@ -214,6 +226,7 @@ impl Service {
                 icon: endpoint.icon,
             });
         }
+        devices.extend(self.dongles.devices());
         (devices, seen.complete.iter().all(|done| *done))
     }
 }
@@ -574,7 +587,9 @@ fn alert(told: Told) -> Alert {
 impl App {
     /// A click on its page: none (its cards are only to read).
     pub(super) fn devices_ask(&mut self, ask: Ask) {
-        match ask {}
+        match ask {
+            Ask::Radio(radio) => self.devices.dongles.toggle(radio),
+        }
     }
 
     /// Its MESSAGE came: the devices or the privacy dots changed.
@@ -667,7 +682,7 @@ impl App {
                 SetTimer(Some(self.island.hwnd), TIMERS[1], RESTART_MS, None);
             }
         }
-        if self.devices.watchers.is_empty() {
+        if self.devices.watchers.is_empty() && !self.devices.dongles.is_on() {
             return;
         }
         let now = now_ms();
@@ -696,9 +711,11 @@ impl App {
             },
         }
         let devices = self.devices.bluetooth.devices().to_vec();
-        if devices == self.island.devices.devices {
+        let radios = self.devices.dongles.radios();
+        if devices == self.island.devices.devices && radios == self.island.devices.radios {
             return;
         }
+        self.island.devices.radios = radios;
         let was = self.island.devices.available();
         self.island.devices.devices = devices;
         // Redrawn only where it shows: its tab came or went, or its page is open.

@@ -384,7 +384,7 @@ fn windows_open() -> Vec<(String, String)> {
 }
 
 impl App {
-    /// What Isle knows now, as the AI is told it: the computer, what goes on, and the user's day.
+    /// What Ondaero knows now, as the AI is told it: the computer, what goes on, and the user's day.
     pub(in super::super) fn assistant_data(&mut self) -> String {
         let places = places();
         let now = now_ms();

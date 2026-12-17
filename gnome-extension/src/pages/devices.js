@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
+import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
@@ -10,6 +11,7 @@ import {VERTICAL, px} from '../compat.js';
 import {BATTERY_SIZES, LOW_BATTERY, shownPercent} from '../batteryRules.js';
 import {BatteryPill, deviceIcon, icon, label} from '../widgets.js';
 import {Page} from './page.js';
+import * as RemoteDevices from '../remoteDevices.js';
 
 /** Sizes in CSS pixels (see `px`): the room between cards, and the page's own top padding (`.isle-page`). */
 const GAP = 8;
@@ -168,6 +170,16 @@ class DevicesPage extends Page {
         this.add_child(scroll);
 
         this.watch(['system'], () => this._update());
+        // The phone and other computers, through the Isle hub; looked at again each minute, as they go stale.
+        this._unwatchRemote = RemoteDevices.watch(() => this._update());
+        this._staleCheck = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => {
+            this._update();
+            return GLib.SOURCE_CONTINUE;
+        });
+        this.connect('destroy', () => {
+            this._unwatchRemote();
+            GLib.source_remove(this._staleCheck);
+        });
         this._update();
     }
 
@@ -184,7 +196,7 @@ class DevicesPage extends Page {
     /** A card per connected device, kept and updated in place as their batteries change; laid out anew only when
      * how many there are changes. */
     _update() {
-        const devices = this.daemon.state.system?.bluetooth ?? [];
+        const devices = [...this.daemon.state.system?.bluetooth ?? [], ...RemoteDevices.list()];
         const had = this._cards.size > 0;
         const paths = new Set(devices.map(device => device.path));
         for (const [path, card] of this._cards) {

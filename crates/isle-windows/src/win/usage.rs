@@ -448,7 +448,7 @@ fn locked() -> bool {
     }
 }
 
-/// Where agy runs: a folder of Isle's own (%LOCALAPPDATA%\Isle\agy), as isled runs it in its own home for agy.
+/// Where agy runs: a folder of Ondaero's own (%LOCALAPPDATA%\Isle\agy), as isled runs it in its own home for agy.
 fn agy_folder() -> PathBuf {
     super::paths::local().join("agy")
 }
@@ -724,6 +724,7 @@ impl App {
 
     /// The island opened, or turned its page: on the Usage page, fresh numbers, and its bars grow in.
     pub(super) fn usage_opened(&mut self) {
+        self.mixer_opened();
         let open = self.island.state == State::Open;
         if open
             && self.island.page() == Kind::Home

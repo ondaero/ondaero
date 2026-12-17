@@ -454,6 +454,7 @@ impl App {
     pub(super) fn audio_read(&mut self) {
         self.island.music.volume = super::audio::volume();
         self.island.music.outputs = super::audio::outputs();
+        self.island.music.apps = super::audio::app_volumes();
     }
 
     pub(super) fn music_ask(&mut self, ask: Ask) {
@@ -491,6 +492,17 @@ impl App {
                     super::audio::set_level(level);
                     self.audio_read();
                 }
+            }
+            Ask::AppLevel(key, level) => {
+                if level.is_finite() {
+                    super::audio::set_app_level(&key, level);
+                    self.audio_read();
+                }
+            }
+            Ask::AppMute(key) => {
+                let muted = self.island.music.apps.iter().any(|a| a.key == key && a.muted);
+                super::audio::set_app_muted(&key, !muted);
+                self.audio_read();
             }
             Ask::Output(id) => {
                 if super::audio::activate(&id) {

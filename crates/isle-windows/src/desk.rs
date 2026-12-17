@@ -785,7 +785,7 @@ const fn shape(
 pub fn check(command: &str) -> Result<Check, String> {
     let refused = || {
         format!(
-            "check: \u{201c}{}\u{201d} is not a look Isle makes. {CHECKS}",
+            "check: \u{201c}{}\u{201d} is not a look Ondaero makes. {CHECKS}",
             one_line(command, 80)
         )
     };
@@ -1203,7 +1203,7 @@ fn winget(verb: &str, rest: &[String], made: Made) -> Result<Command, String> {
                 let lower = id.to_lowercase();
                 if KEPT.iter().any(|kept| lower.starts_with(kept)) {
                     return Err(format!(
-                        "{id} is never removed by Isle: other apps (or Isle itself) need it."
+                        "{id} is never removed by Ondaero: other apps (or Ondaero itself) need it."
                     ));
                 }
             }

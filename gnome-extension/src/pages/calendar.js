@@ -792,7 +792,7 @@ export const CalendarPage = GObject.registerClass({
         // Times only from the Time row: the field takes the title alone.
         const hint = Date.now() >= (this._savedHereUntil ?? 0)
             ? 'New event'
-            : waiting ? 'Offline · syncs once online' : 'Saved in Isle instead';
+            : waiting ? 'Offline · syncs once online' : 'Saved in Ondaero instead';
         // Set only when it changes: St makes the hint's label anew each time.
         if (this._entry.hint_text !== hint)
             this._entry.hint_text = hint;
@@ -1143,7 +1143,7 @@ export const CalendarPage = GObject.registerClass({
         this._target.visible = this._calendars.length > 0;
         this._renderDayHeader();
         this._syncNoAccounts();
-        this._targetName.text = target ? shortName(target.name) : 'Isle';
+        this._targetName.text = target ? shortName(target.name) : 'Ondaero';
         this._targetDot.style = `background-color: ${target?.color || cssColor(target ? SYSTEM_COLOR : OWN_COLOR)};`;
         this._syncNeededWidth();
         if (!this._calendars.length && this._picking)
@@ -1182,7 +1182,7 @@ export const CalendarPage = GObject.registerClass({
     _buildTargets() {
         this._targetList.destroy_all_children();
         const chosen = this._targetCalendar?.uid ?? 'isle';
-        const own = {uid: 'isle', name: 'Isle', account: 'On this computer', color: cssColor(OWN_COLOR)};
+        const own = {uid: 'isle', name: 'Ondaero', account: 'On this computer', color: cssColor(OWN_COLOR)};
         for (const calendar of [...this._calendars, own])
             this._targetList.add_child(this._targetRow(calendar, calendar.uid === chosen));
     }
@@ -1391,7 +1391,7 @@ export const CalendarPage = GObject.registerClass({
         }
 
         const actions = new St.BoxLayout({style_class: 'isle-cal-controls'});
-        const status = label(event.desktop ? event.desktop.name : 'Isle Calendar', 'isle-cal-field-label', {x_expand: true});
+        const status = label(event.desktop ? event.desktop.name : 'Ondaero Calendar', 'isle-cal-field-label', {x_expand: true});
         status.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         actions.add_child(status);
         let saving = false;

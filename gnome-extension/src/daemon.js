@@ -7,6 +7,7 @@ import GLib from 'gi://GLib';
 import * as Signals from 'resource:///org/gnome/shell/misc/signals.js';
 
 import {assistantState, conversation} from './actionRules.js';
+import {shownNowPlaying} from './syncRules.js';
 
 const BUS_NAME = 'io.github.zickrian.isle.Daemon';
 const OBJECT_PATH = '/io/github/zickrian/isle/Daemon';
@@ -325,8 +326,35 @@ export class Daemon extends Signals.EventEmitter {
             console.warn(`Isle: ${key} from isled not as expected, ignored`);
             return;
         }
+        if (key === 'nowPlaying') {
+            // The song here; the island shows it, or one another device plays (Isle Sync, `setRemoteNowPlaying`).
+            this.localNowPlaying = value;
+            this.emit('local-now-playing');
+            this._showNowPlaying();
+            return;
+        }
         this.state[key] = value;
         this.emit('changed', key);
+    }
+
+    /** The song another device plays (Isle Sync), as NowPlaying with its `remote` device; null for none. Its
+     * play, pause and skips go to `onRemoteMedia(device, method)`. */
+    setRemoteNowPlaying(nowPlaying) {
+        this._remoteNowPlaying = nowPlaying;
+        this._showNowPlaying();
+    }
+
+    _showNowPlaying() {
+        const shown = shownNowPlaying(this.localNowPlaying ?? null, this._remoteNowPlaying ?? null);
+        if (shown === this.state.nowPlaying && 'nowPlaying' in this.state)
+            return;
+        this.state.nowPlaying = shown;
+        this.emit('changed', 'nowPlaying');
+    }
+
+    /** As `call`, on this computer's own player even while another device's song shows. */
+    callLocal(name, method, ...args) {
+        return this._attempt(name, method, args, false, true).then(({result}) => result);
     }
 
     /** Passes a D-Bus signal on under its Isle name. */
@@ -396,7 +424,14 @@ export class Daemon extends Signals.EventEmitter {
         return this._attempt(name, method, args, true);
     }
 
-    _attempt(name, method, args, quiet) {
+    _attempt(name, method, args, quiet, local = false) {
+        // Another device's song on show: its controls go there, and what only a player here does is not done.
+        const remote = this.state.nowPlaying?.remote;
+        if (name === 'media' && remote && !local && !['SetLyrics', 'SetLyricsNetease', 'SetWatching'].includes(method)) {
+            if (['PlayPause', 'Next', 'Previous'].includes(method))
+                this.onRemoteMedia?.(remote, method);
+            return Promise.resolve({result: null, error: null});
+        }
         const proxy = this._proxies[name];
         if (!proxy)
             return Promise.resolve({result: null, error: null});

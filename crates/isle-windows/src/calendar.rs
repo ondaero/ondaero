@@ -326,7 +326,7 @@ pub struct Listed<'a> {
     pub end: Option<Wall>,
     pub all_day: bool,
     pub color: [u8; 3],
-    /// One of Isle's own: its id, to remove it. None for Windows' calendars' events, which are only to read.
+    /// One of Ondaero's own: its id, to remove it. None for Windows' calendars' events, which are only to read.
     pub own: Option<u64>,
     /// An own event still waiting to be sent to a calendar: not alerted of, not editable (`pending`).
     pub pending: bool,
@@ -1399,7 +1399,7 @@ mod tests {
         let due = [appointment("Due", d.start(), d.start())];
         assert_eq!(events_on(d, &due, &[]).len(), 1);
         assert_eq!(busy_days(2026, 11, &due, &[]), 1 << 26);
-        // One of Isle's own with no words is "Untitled", as Windows' are.
+        // One of Ondaero's own with no words is "Untitled", as Windows' are.
         let blank: Calendar = serde_json::from_str(
             r#"{"events":[{"id":1,"title":" ","date":"2026-11-26","start":"09:00","end":null}],"next_id":1}"#,
         )
@@ -1506,7 +1506,7 @@ mod tests {
     fn a_lead_of_zero_alerts_only_as_an_event_starts() {
         let d = day(2026, 11, 26);
         let mut calendar = Calendar::default();
-        // Two of Isle's own at the same start: each its own alarm key.
+        // Two of Ondaero's own at the same start: each its own alarm key.
         let id = own(&mut calendar, "2026-11-26", "Standup 10:00-10:15");
         let id2 = own(&mut calendar, "2026-11-26", "Review 10:00-10:30");
         let events = events_on(d, &[], calendar.events());
@@ -1652,7 +1652,7 @@ mod tests {
         assert!(writable && fresh.events().is_empty());
         assert!(dir.join("calendar.json.corrupt").exists());
         assert!(crate::report::troubles().iter().any(|line| {
-            line.ends_with("calendar.json couldn\u{2019}t be read; Isle started without it")
+            line.ends_with("calendar.json couldn\u{2019}t be read; Ondaero started without it")
         }));
         let _ = std::fs::remove_dir_all(dir);
     }

@@ -5,10 +5,12 @@ pub mod apps;
 pub mod calendar;
 pub mod call;
 pub mod devices;
+pub mod mixer;
 pub mod home;
 pub mod music;
 pub mod notifications;
 pub mod reminders;
+pub mod reply;
 pub mod shelf;
 pub mod timer;
 pub mod usage;
@@ -40,14 +42,20 @@ pub enum Kind {
     Apps,
     Devices,
     Usage,
+    /// Each app's own volume.
+    Mixer,
+    /// The answer to a phone's message (only while one is being answered).
+    Reply,
 }
 
 impl Kind {
     /// Every page, in order.
-    pub const ALL: [Kind; 11] = [
+    pub const ALL: [Kind; 13] = [
+        Kind::Reply,
         Kind::Call,
         Kind::Home,
         Kind::Music,
+        Kind::Mixer,
         Kind::Notifications,
         Kind::Timer,
         Kind::Reminders,
@@ -72,6 +80,8 @@ impl Kind {
             Kind::Apps => ["isle-apps", "isle-apps-fill"],
             Kind::Devices => ["isle-headphones", "isle-headphones-fill"],
             Kind::Usage => ["isle-gauge", "isle-gauge-fill"],
+            Kind::Mixer => ["isle-output", "isle-output-fill"],
+            Kind::Reply => ["isle-send-symbolic", "isle-send-symbolic"],
         };
         if open { filled } else { lines }
     }
@@ -86,6 +96,7 @@ impl Kind {
             Kind::Reminders => Some("reminders"),
             Kind::Shelf => Some("shelf"),
             Kind::Calendar => Some("calendar"),
+            Kind::Mixer => Some("mixer"),
             _ => None,
         }
     }
@@ -93,7 +104,7 @@ impl Kind {
     /// Its name in `page-order` (the Call's tab has none: it comes first, and only during a call).
     pub fn order_name(self) -> Option<&'static str> {
         match self {
-            Kind::Call => None,
+            Kind::Call | Kind::Reply => None,
             Kind::Apps => Some("apps"),
             Kind::Devices => Some("devices"),
             Kind::Usage => Some("usage"),
@@ -114,6 +125,8 @@ impl Kind {
             Kind::Apps => "Apps",
             Kind::Devices => "Devices",
             Kind::Usage => "Usage",
+            Kind::Mixer => "Mixer",
+            Kind::Reply => "Ответ",
         }
     }
 }
@@ -189,8 +202,17 @@ pub enum Action {
     Calendar(calendar::Ask),
     Apps(apps::Ask),
     Devices(devices::Ask),
+    Mixer(mixer::Ask),
+    Reply(reply::Ask),
     Usage(usage::Ask),
     Call(call::Ask),
+    /// The phone's incoming call: declined, through the hub.
+    PhoneReject,
+    /// The phone's incoming call answered, or its ringing quietened.
+    PhoneAnswer,
+    PhoneSilence,
+    /// A phone message answered: its key on the phone, who it is from, and what they wrote.
+    PhoneReply(String, String, String),
     /// A button of the alert on show that asks, by its place (decision.rs: armed, answered, then its own action).
     Decide(usize),
     /// An AI agent's ask answered, its window brought up, its Settings (win/agents).

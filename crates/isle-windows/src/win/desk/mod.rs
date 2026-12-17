@@ -7,7 +7,7 @@ mod look;
 #[cfg(feature = "probe")]
 pub mod probe;
 mod reg;
-mod switches;
+pub(crate) mod switches;
 mod window;
 mod wmi;
 

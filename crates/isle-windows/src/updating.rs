@@ -93,13 +93,13 @@ pub fn update_row(
             None,
         ),
         Updating::Failed(version, why) => (
-            format!("Couldn\u{2019}t update to Isle {version}"),
+            format!("Couldn\u{2019}t update to Ondaero {version}"),
             why.words().into(),
             Some("Try again"),
         ),
         // An offer stays with the switch off: it was found, and Update still works.
         Updating::Out(version) => (
-            format!("Isle {version} is out"),
+            format!("Ondaero {version} is out"),
             "Your reminders, events and settings stay".into(),
             Some("Update"),
         ),
@@ -121,7 +121,7 @@ pub fn update_row(
         Updating::Current if note.at == 0 => (
             "Not checked yet".into(),
             if on {
-                "Isle asks GitHub once a day".into()
+                "Ondaero asks GitHub once a day".into()
             } else {
                 "Isle isn\u{2019}t looking for new versions on its own".into()
             },
@@ -226,13 +226,13 @@ mod tests {
         note.updating = Updating::Out("1.9.0".into());
         assert_eq!(
             (row(&note, true).0.as_str(), row(&note, true).2),
-            ("Isle 1.9.0 is out", Some("Update"))
+            ("Ondaero 1.9.0 is out", Some("Update"))
         );
         note.updating = Updating::Downloading("1.9.0".into());
         assert_eq!(row(&note, true).2, None);
         note.updating = Updating::Failed("1.9.0".into(), Why::Damaged);
         let (title, why, button) = row(&note, true);
-        assert_eq!(title, "Couldn\u{2019}t update to Isle 1.9.0");
+        assert_eq!(title, "Couldn\u{2019}t update to Ondaero 1.9.0");
         assert!(why.starts_with("The download didn"));
         assert_eq!(button, Some("Try again"));
     }

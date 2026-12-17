@@ -517,7 +517,7 @@ mod tests {
         assert_eq!(load(&path), (AppUsage::default(), true));
         assert!(path.with_extension("json.corrupt").exists());
         assert!(crate::report::troubles().iter().any(|line| {
-            line.ends_with("app-usage.json couldn\u{2019}t be read; Isle started without it")
+            line.ends_with("app-usage.json couldn\u{2019}t be read; Ondaero started without it")
         }));
         let _ = std::fs::remove_dir_all(dir);
     }

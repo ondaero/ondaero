@@ -35,6 +35,7 @@ const HOVER_TAB_AFTER_OPEN_MS = 400;
 
 /** Each page's tab: its icon, and the label shown while it is open (Home's cards are captioned the same). */
 export const TABS = {
+    reply: {icon: 'isle-send-symbolic', filled: 'isle-send-symbolic', label: 'Ответ'},
     call: {icon: 'isle-phone', label: 'Call'},
     home: {icon: 'isle-home', label: 'Home'},
     music: {icon: 'isle-music', label: 'Music'},

@@ -577,6 +577,7 @@ fn clipped(cx: &Cx, rect: Rect, draw: impl FnOnce()) {
 fn field_of(action: &Action) -> Option<Place> {
     match action {
         Action::Reminders(reminders::Ask::Field(which)) => Some((Kind::Reminders, *which)),
+        Action::Reply(super::pages::reply::Ask::Field) => Some((Kind::Reply, 0)),
         Action::Calendar(super::pages::calendar::Ask::Add) => Some((Kind::Calendar, 0)),
         Action::Calendar(super::pages::calendar::Ask::TimeField(which)) => {
             Some((Kind::Calendar, which + 1))
@@ -635,7 +636,7 @@ fn caret_timeout() -> Duration {
 }
 
 /// The clipboard's text, if it has any.
-fn clipboard(hwnd: HWND) -> Option<String> {
+pub(super) fn clipboard(hwnd: HWND) -> Option<String> {
     unsafe {
         OpenClipboard(Some(hwnd)).ok()?;
         let words = GetClipboardData(u32::from(CF_UNICODETEXT.0))
@@ -717,6 +718,7 @@ impl App {
             Kind::Reminders => self.island.reminders.field_mut(which),
             Kind::Calendar => self.island.calendar.field_mut(which),
             Kind::Timer => self.island.timer.field_mut(which),
+            Kind::Reply => self.island.reply.field_mut(which),
             Kind::Shelf if which == 0 && self.island.shelf.clips.searching => {
                 Some(&mut self.island.shelf.clips.search)
             }
@@ -731,6 +733,7 @@ impl App {
             Kind::Calendar => self.calendar_field(which, said),
             Kind::Timer => self.timer_field(which, said),
             Kind::Shelf => self.clips_search_field(said),
+            Kind::Reply => self.reply_field(said),
             _ => false,
         }
     }

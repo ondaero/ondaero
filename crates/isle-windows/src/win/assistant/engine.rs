@@ -289,7 +289,7 @@ pub fn ended_after<T>(
     ran
 }
 
-/// Isle's own folder for `request`'s files (%LOCALAPPDATA%\Isle): each AI's home of Isle's own is in it, beside the
+/// Isle's own folder for `request`'s files (%LOCALAPPDATA%\Isle): each AI's home of Ondaero's own is in it, beside the
 /// workspace.
 pub fn local(request: &Request) -> std::path::PathBuf {
     request
@@ -299,7 +299,7 @@ pub fn local(request: &Request) -> std::path::PathBuf {
         .unwrap_or_default()
 }
 
-/// Before this, what is left in an AI's home of Isle's own is from a conversation long over: none outlives its day.
+/// Before this, what is left in an AI's home of Ondaero's own is from a conversation long over: none outlives its day.
 pub fn left_over() -> std::time::SystemTime {
     const TWO_DAYS: std::time::Duration = std::time::Duration::from_secs(2 * 86_400);
     std::time::SystemTime::now()

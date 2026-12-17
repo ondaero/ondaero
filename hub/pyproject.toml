@@ -1,0 +1,21 @@
+[project]
+name = "isle-hub"
+version = "2.0.0"
+description = "Isle Sync: the server every device of a person talks to"
+requires-python = ">=3.12"
+license = "GPL-3.0-or-later"
+dependencies = ["aiohttp>=3.9"]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-aiohttp>=1.0"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]

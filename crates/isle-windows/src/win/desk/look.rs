@@ -48,7 +48,7 @@ struct Measured {
     memory: u64,
 }
 
-/// Every process Windows lets Isle read, and how many it does not.
+/// Every process Windows lets Ondaero read, and how many it does not.
 fn processes() -> (HashMap<u32, Measured>, usize) {
     let mut pids = vec![0u32; 4096];
     let mut used = 0u32;

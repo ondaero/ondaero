@@ -299,7 +299,7 @@ pub fn root(within: &str, places: &Places) -> Result<PathBuf, String> {
         .any(|c| secret(&c.as_os_str().to_string_lossy()))
     {
         return Err(
-            "that folder holds keys, passwords, sign-ins or apps' own data, which Isle never looks in"
+            "that folder holds keys, passwords, sign-ins or apps' own data, which Ondaero never looks in"
                 .into(),
         );
     }
@@ -542,7 +542,7 @@ pub fn read_text(path: &Path, places: &Places) -> String {
     }
     match fs::metadata(path) {
         Ok(meta) if hidden(&meta) => {
-            format!("read_text {shown}: a hidden file, which Isle does not read.")
+            format!("read_text {shown}: a hidden file, which Ondaero does not read.")
         }
         Ok(meta) if in_cloud(&meta) => format!(
             "read_text {shown}: only in OneDrive's cloud, not on this PC; reading it would download it (open_file              opens it, as the user's double click would)."
@@ -634,7 +634,7 @@ mod tests {
     use super::*;
 
     /// Where the made-up users live: the temporary folder, or the build's own when that one lies in AppData (as
-    /// Windows keeps it), which Isle never looks in.
+    /// Windows keeps it), which Ondaero never looks in.
     fn scratch() -> PathBuf {
         let temp = std::env::temp_dir();
         let hidden = temp

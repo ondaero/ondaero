@@ -124,7 +124,7 @@ pub fn unreadable(path: &std::path::Path) {
         .file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
     trouble(&format!(
-        "{name} couldn\u{2019}t be read; Isle started without it"
+        "{name} couldn\u{2019}t be read; Ondaero started without it"
     ));
 }
 

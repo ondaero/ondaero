@@ -23,7 +23,7 @@ use super::{Action, Cx, Rect};
 use crate::cava::{self, LEVELS, WAVE_ENDS, WAVELENGTH};
 use crate::lyrics::{self, Lyrics, Status};
 use crate::media::{self, Playing};
-use crate::win::audio::{Output, Volume};
+use crate::win::audio::{AppVolume, Output, Volume};
 use crate::win::media::Command;
 use crate::win::paint;
 use crate::win::paint::Text;
@@ -141,7 +141,16 @@ pub enum Ask {
     Level(f64),
     /// An output (its endpoint id) made the default.
     Output(String),
+    /// An app's slider (its program's key), at this share of the way (worked out from where it was clicked).
+    AppLevel(String, f64),
+    /// An app's speaker: muted, or heard again.
+    AppMute(String),
 }
+
+/// An app's row in the mixer: its height, its name's share of the width, and the room before the outputs.
+const APP_ROW: f64 = 32.0;
+const APP_NAME_SHARE: f64 = 0.34;
+const APPS_GAP: f64 = 8.0;
 
 /// The player's head's buttons: 8 px apart (`.isle-player-modes`), the ×'s icon 14 px (its `size`), the switch's app
 /// icon 16 (`icon_size`); the app's badge on the cover: its icon at most 22 px, 30% of the cover, in a 2 px black ring.
@@ -224,6 +233,9 @@ pub struct Music {
     pub side_bars_at: Cell<Option<(f64, f64, f64)>>,
     outputs_scroll: Cell<f64>,
     outputs_extent: Cell<(f64, f64)>,
+    /// Each app's own volume (the mixer), and where each one's slider was drawn.
+    pub apps: Vec<AppVolume>,
+    app_ends: RefCell<Vec<(String, f64, f64, Rect)>>,
 }
 
 /// An app's icon: its bytes, the drawing device it was decoded on, and the bitmap (none where it won't decode).
@@ -380,6 +392,27 @@ impl Music {
         self.volume_ends.get().map_or(0.0, |(x0, x1, _)| {
             ((x - x0) / (x1 - x0).max(1.0)).clamp(0.0, 1.0)
         })
+    }
+
+    /// The app `key`'s slider's share of the way at the window's `x`, as last drawn.
+    pub fn app_level_at(&self, key: &str, x: f64) -> f64 {
+        self.app_ends
+            .borrow()
+            .iter()
+            .find(|(k, ..)| k == key)
+            .map_or(f64::NAN, |(_, x0, x1, _)| ((x - x0) / (x1 - x0).max(1.0)).clamp(0.0, 1.0))
+    }
+
+    /// The app whose slider (`x`, `y`) is on, in the mixer (the wheel there moves it).
+    pub fn app_over(&self, x: f64, y: f64) -> Option<String> {
+        if !self.audio_mode {
+            return None;
+        }
+        self.app_ends
+            .borrow()
+            .iter()
+            .find(|(.., reach)| reach.contains(x, y))
+            .map(|(key, ..)| key.clone())
     }
 
     /// Whether (`x`, `y`) is on the volume slider (the wheel there moves it).
@@ -719,13 +752,20 @@ impl Music {
                 (output, name, detail, height)
             })
             .collect();
-        let content = rows.iter().map(|(.., h)| h).sum::<f64>()
+        let apps_h = if self.apps.is_empty() {
+            0.0
+        } else {
+            self.apps.len() as f64 * (cx.px(APP_ROW) + cx.px(OUTPUTS_SPACING)) + cx.px(APPS_GAP)
+        };
+        let content = apps_h
+            + rows.iter().map(|(.., h)| h).sum::<f64>()
             + cx.px(OUTPUTS_SPACING) * rows.len().saturating_sub(1) as f64;
         let most = (content - list.h).max(0.0);
         let scroll = self.outputs_scroll.get().clamp(0.0, most);
         self.outputs_scroll.set(scroll);
         self.outputs_extent.set((content, list.h));
-        if rows.is_empty() {
+        self.app_ends.borrow_mut().clear();
+        if rows.is_empty() && self.apps.is_empty() {
             if let Some(none) = cx.line("No outputs", Style::SmallQuiet) {
                 let _ = none.draw(
                     cx.context,
@@ -748,6 +788,17 @@ impl Music {
             );
         }
         let mut y = list.y - scroll;
+        for app in &self.apps {
+            let row = Rect::new(list.x, y, list.w, cx.px(APP_ROW));
+            y += cx.px(APP_ROW) + cx.px(OUTPUTS_SPACING);
+            if row.bottom() < list.y || row.y > list.bottom() {
+                continue;
+            }
+            self.draw_app(cx, app, row);
+        }
+        if !self.apps.is_empty() {
+            y += cx.px(APPS_GAP);
+        }
         for (output, name, detail, height) in &rows {
             let row = Rect::new(list.x, y, list.w, *height);
             y += height + cx.px(OUTPUTS_SPACING);
@@ -829,6 +880,56 @@ impl Music {
         unsafe {
             cx.context.PopAxisAlignedClip();
         }
+    }
+
+    /// One app in the mixer: its speaker (muting), its name, its slider and its level in words.
+    fn draw_app(&self, cx: &Cx, app: &AppVolume, row: Rect) {
+        let middle = row.y + row.h / 2.0;
+        let icon = cx.px(OUTPUT_ICON);
+        let speaker = Rect::new(row.x + cx.px(OUTPUT_PAD_X) - cx.px(4.0), middle - icon / 2.0 - cx.px(4.0), icon + cx.px(8.0), icon + cx.px(8.0));
+        let lit = cx.hover(speaker, super::HOVER);
+        if lit > 0.0 {
+            cx.pill(speaker, speaker.h / 2.0, cx.white(0.12 * lit));
+        }
+        let level = if app.muted { 0.0 } else { app.level.clamp(0.0, 1.0) };
+        cx.icon(
+            speaker_icon(Volume { level: app.level, muted: app.muted }),
+            row.x + cx.px(OUTPUT_PAD_X),
+            middle - icon / 2.0,
+            icon,
+            if app.muted { 0.5 } else { 1.0 },
+        );
+        cx.target(speaker, Action::Music(Ask::AppMute(app.key.clone())));
+        let name_x = speaker.right() + cx.px(OUTPUT_SPACING);
+        let name_w = row.w * APP_NAME_SHARE;
+        if let Some(name) = cx.fitted(&app.name, Style::RowTitle, name_w) {
+            let _ = name.draw(cx.context, name_x, middle - name.height / 2.0, cx.white(if app.muted { 0.5 } else { 1.0 }));
+        }
+        let words = format!("{}%", (level * 100.0).round());
+        let text = cx.line(&words, Style::Small);
+        let text_w = cx.px(VOLUME_TEXT) * 0.8;
+        let text_right = row.right() - cx.px(OUTPUT_PAD_X);
+        if let Some(text) = &text {
+            let _ = text.draw(cx.context, text_right - text.width, middle - text.height / 2.0, cx.white(0.85));
+        }
+        let x0 = name_x + name_w + cx.px(VOLUME_SPACING) + cx.px(KNOB) / 2.0;
+        let x1 = text_right - text_w - cx.px(VOLUME_SPACING) - cx.px(KNOB) / 2.0;
+        if x1 <= x0 {
+            return;
+        }
+        let reach = Rect::new(x0 - cx.px(KNOB) / 2.0, middle - cx.px(SLIDER) / 2.0, x1 - x0 + cx.px(KNOB), cx.px(SLIDER));
+        let line_y = middle - cx.px(TRACK) / 2.0;
+        cx.pill(Rect::new(x0, line_y, x1 - x0, cx.px(TRACK)), cx.px(2.0), cx.white(if cx.glass { 0.24 } else { 0.2 }));
+        if level > 0.0 {
+            cx.pill(Rect::new(x0, line_y, (x1 - x0) * level, cx.px(TRACK)), cx.px(2.0), cx.white(1.0));
+        }
+        let knob_lit = cx.hover(reach, super::HOVER);
+        if knob_lit > 0.0 {
+            let knob = cx.px(KNOB);
+            cx.pill(Rect::around(x0 + (x1 - x0) * level, middle, knob, knob), knob / 2.0, cx.white(knob_lit));
+        }
+        cx.target(reach, Action::Music(Ask::AppLevel(app.key.clone(), f64::NAN)));
+        self.app_ends.borrow_mut().push((app.key.clone(), x0, x1, reach));
     }
 
     /// The volume slider from `x0` to `x1` round `middle`: its line, the part heard, the knob under the pointer;
@@ -1500,7 +1601,7 @@ fn layout(area: Rect, scale: f64) -> Layout {
 }
 
 /// The speaker as loud as the output is (`audio.iconName`).
-fn speaker_icon(volume: Volume) -> &'static str {
+pub(super) fn speaker_icon(volume: Volume) -> &'static str {
     match volume {
         Volume { muted: true, .. } => "isle-speaker-off-symbolic",
         Volume { level, .. } if level <= 0.0 => "isle-speaker-0-symbolic",

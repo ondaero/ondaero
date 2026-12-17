@@ -243,7 +243,7 @@ mod tests {
         );
         // The bug report says so.
         assert!(crate::report::troubles().iter().any(|line| {
-            line.ends_with("todo.json couldn\u{2019}t be read; Isle started without it")
+            line.ends_with("todo.json couldn\u{2019}t be read; Ondaero started without it")
         }));
         kept.value.add("New");
         kept.save().unwrap();

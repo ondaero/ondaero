@@ -264,12 +264,12 @@ pub fn arrange(layout: &str, apps: &[String]) -> Outcome {
     let placed = placed.len();
     match (placed, refused.is_empty()) {
         (0, _) => Outcome::failed(format!(
-            "Windows lets Isle not move {} (run as administrator).",
+            "Windows lets Ondaero not move {} (run as administrator).",
             refused.join(", ")
         )),
         (_, true) => Outcome::done(format!("{placed} windows arranged")),
         (_, false) => Outcome::failed(format!(
-            "{placed} windows arranged; Windows lets Isle not move {} (run as administrator).",
+            "{placed} windows arranged; Windows lets Ondaero not move {} (run as administrator).",
             refused.join(", ")
         )),
     }
@@ -278,7 +278,7 @@ pub fn arrange(layout: &str, apps: &[String]) -> Outcome {
 /// Does `what` to `window`; a tile goes on `area` (else its own screen's work area).
 fn apply(window: HWND, what: WindowCommand, area: Option<Rect>) -> Result<(), String> {
     let denied =
-        || "it runs as administrator, and Windows lets Isle not touch such a window".to_owned();
+        || "it runs as administrator, and Windows lets Ondaero not touch such a window".to_owned();
     // Windows refuses some of these without a word for such a window: asked first.
     if above_isle(window) {
         return Err(denied());
@@ -380,7 +380,7 @@ fn focus(window: HWND) -> bool {
     }
 }
 
-/// Asks `window` to close, as its X does (it may ask to save); false where Windows lets Isle not ask (a program
+/// Asks `window` to close, as its X does (it may ask to save); false where Windows lets Ondaero not ask (a program
 /// run as administrator).
 pub fn ask_to_close(window: HWND) -> bool {
     unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)) }.is_ok()

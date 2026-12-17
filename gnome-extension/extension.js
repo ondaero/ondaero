@@ -9,6 +9,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {Controller} from './src/controller.js';
 import {holdBanners} from './src/notifications.js';
+import * as Russian from './src/ru.js';
 import {TAB_KEYS, applyZoom, wantedZoom} from './src/textSize.js';
 import {releaseIconTheme, setIconDir} from './src/widgets.js';
 
@@ -21,6 +22,8 @@ export default class IsleExtension extends Extension {
     /** Icons first: the widgets the controller builds look them up; then the size Text Size gives it. */
     enable() {
         setIconDir(this.dir.get_child('icons'));
+        // Isle's lines in Russian, before anything is built (ru.js).
+        Russian.on();
         this._settings = this.getSettings();
         this._desktop = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._zoom = wantedZoom(this._settings, this._desktop);
@@ -91,5 +94,6 @@ export default class IsleExtension extends Extension {
             this.lastTrack = null;
         this._settings = this._desktop = null;
         releaseIconTheme();
+        Russian.off();
     }
 }

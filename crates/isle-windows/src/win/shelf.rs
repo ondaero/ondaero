@@ -247,6 +247,29 @@ impl App {
                 }
             }
             Ask::Save(uri) => self.shelf_save(uri),
+            Ask::Send(uri) => {
+                let name = self
+                    .shelf
+                    .shelf
+                    .items()
+                    .iter()
+                    .find(|item| item.uri == uri)
+                    .map_or_else(|| file_name(&uri).to_owned(), |item| item.name.clone());
+                let peers = self.sync_peers();
+                self.island.shelf.sending =
+                    Some(super::pages::shelf::Sending { uri, name, peers });
+                self.shelf_redraw();
+            }
+            Ask::SendTo(to) => {
+                if let Some(sending) = self.island.shelf.sending.take() {
+                    self.sync_send_file(&sending.uri, &to);
+                }
+                self.shelf_redraw();
+            }
+            Ask::SendCancel => {
+                self.island.shelf.sending = None;
+                self.shelf_redraw();
+            }
             Ask::Clip(ask) => self.clips_ask(ask),
             Ask::Phone(ask) => self.phone_ask(ask),
             Ask::Show(path) => {

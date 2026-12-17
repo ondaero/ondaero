@@ -212,3 +212,143 @@ pub fn activate(id: &str) -> bool {
         .into_iter()
         .all(|role| unsafe { policy.SetDefaultEndpoint(PCWSTR(id.as_ptr()), role) }.is_ok())
 }
+
+/// An app's own volume, as Windows' Volume mixer shows it: its sessions on the default output, by program.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AppVolume {
+    /// Its program's file ("chrome.exe"), lower case; "system" for the system's sounds.
+    pub key: String,
+    pub name: String,
+    pub level: f64,
+    pub muted: bool,
+    /// Its program's icon, as the Start menu shows it.
+    pub icon: Option<std::sync::Arc<super::call::Icon>>,
+}
+
+/// Each session on the default output with its volume and process id (0 for the system's sounds).
+fn sessions() -> Vec<(u32, bool, windows::Win32::Media::Audio::ISimpleAudioVolume)> {
+    use windows::Win32::Media::Audio::{
+        AudioSessionStateExpired, IAudioSessionControl2, IAudioSessionManager2, ISimpleAudioVolume,
+    };
+    let Some(enumerator) = enumerator() else {
+        return Vec::new();
+    };
+    let Ok(device) = (unsafe { enumerator.GetDefaultAudioEndpoint(eRender, eConsole) }) else {
+        return Vec::new();
+    };
+    let Ok(manager) = (unsafe { device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) }) else {
+        return Vec::new();
+    };
+    let Ok(list) = (unsafe { manager.GetSessionEnumerator() }) else {
+        return Vec::new();
+    };
+    let count = unsafe { list.GetCount() }.unwrap_or(0);
+    let mut out = Vec::new();
+    for index in 0..count {
+        let Ok(control) = (unsafe { list.GetSession(index) }) else {
+            continue;
+        };
+        if unsafe { control.GetState() }.is_ok_and(|state| state == AudioSessionStateExpired) {
+            continue;
+        }
+        let Ok(control2) = control.cast::<IAudioSessionControl2>() else {
+            continue;
+        };
+        let system = unsafe { control2.IsSystemSoundsSession() } == windows::Win32::Foundation::S_OK;
+        let pid = unsafe { control2.GetProcessId() }.unwrap_or(0);
+        let Ok(volume) = control.cast::<ISimpleAudioVolume>() else {
+            continue;
+        };
+        out.push((if system { 0 } else { pid }, system, volume));
+    }
+    out
+}
+
+type Program = (String, String, Option<std::sync::Arc<super::call::Icon>>);
+
+fn program_of(pid: u32, system: bool) -> Option<(String, String)> {
+    program(pid, system).map(|(key, name, _)| (key, name))
+}
+
+fn program(pid: u32, system: bool) -> Option<Program> {
+    if system {
+        return Some(("system".to_owned(), "Системные звуки".to_owned(), None));
+    }
+    thread_local! {
+        static NAMES: std::cell::RefCell<std::collections::HashMap<u32, Option<Program>>> =
+            std::cell::RefCell::default();
+    }
+    if let Some(known) = NAMES.with(|names| names.borrow().get(&pid).cloned()) {
+        return known;
+    }
+    let found = program_named(pid);
+    NAMES.with(|names| {
+        let mut names = names.borrow_mut();
+        if names.len() > 256 {
+            names.clear();
+        }
+        names.insert(pid, found.clone());
+    });
+    found
+}
+
+/// A process's program file (lower case) and its name, read from the file.
+fn program_named(pid: u32) -> Option<Program> {
+    let path = super::call::path_of(pid)?;
+    let file = path.rsplit(['\\', '/']).next().unwrap_or(&path).to_lowercase();
+    let name = super::call::description(&path).unwrap_or_else(|| {
+        let stem = file.trim_end_matches(".exe");
+        let mut chars = stem.chars();
+        chars.next().map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
+    });
+    let icon = super::call::icon_of(&path, u64::from(pid)).map(std::sync::Arc::new);
+    Some((file, name, icon))
+}
+
+/// The apps playing on the default output (or that did since they started), each once, the system's sounds last.
+pub fn app_volumes() -> Vec<AppVolume> {
+    let mut apps: Vec<AppVolume> = Vec::new();
+    for (pid, system, volume) in sessions() {
+        let Some((key, name, icon)) = program(pid, system) else {
+            continue;
+        };
+        if apps.iter().any(|app| app.key == key) {
+            continue;
+        }
+        let (level, muted) = unsafe {
+            (
+                volume.GetMasterVolume().map_or(1.0, f64::from),
+                volume.GetMute().is_ok_and(|m| m.as_bool()),
+            )
+        };
+        apps.push(AppVolume { key, name, level, muted, icon });
+    }
+    apps.sort_by_key(|app| app.key == "system");
+    apps
+}
+
+/// Every session of the app `key` set to `level` (0 to 1), heard again if it was muted.
+pub fn set_app_level(key: &str, level: f64) {
+    for (pid, system, volume) in sessions() {
+        if program_of(pid, system).is_some_and(|(k, _)| k == key) {
+            unsafe {
+                let _ = volume.SetMasterVolume(level.clamp(0.0, 1.0) as f32, std::ptr::null());
+                if level > 0.0 {
+                    let _ = volume.SetMute(false, std::ptr::null());
+                }
+            }
+        }
+    }
+}
+
+/// Every session of the app `key` muted, or heard again.
+pub fn set_app_muted(key: &str, muted: bool) {
+    for (pid, system, volume) in sessions() {
+        if program_of(pid, system).is_some_and(|(k, _)| k == key) {
+            unsafe {
+                let _ = volume.SetMute(muted, std::ptr::null());
+            }
+        }
+    }
+}
+

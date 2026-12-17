@@ -466,7 +466,7 @@ pub fn forget_files(home: &Path, id: &str) {
         };
         for entry in entries.flatten() {
             let path = entry.path();
-            // Never through a link, which could lead out of Isle's own folder.
+            // Never through a link, which could lead out of Ondaero's own folder.
             let Ok(kind) = entry.file_type() else {
                 continue;
             };
@@ -495,7 +495,7 @@ pub fn prune(home: &Path, cutoff: std::time::SystemTime) {
         };
         for entry in entries.flatten() {
             let path = entry.path();
-            // Never through a link, which could lead out of Isle's own folder.
+            // Never through a link, which could lead out of Ondaero's own folder.
             let Ok(kind) = entry.file_type() else {
                 continue;
             };
@@ -542,7 +542,7 @@ mod tests {
             written,
             "",
             Path::new("C:/isle/assistant"),
-            "You are Isle",
+            "You are Ondaero",
             resume,
         )
         .unwrap()
@@ -602,7 +602,7 @@ mod tests {
                 "(reply)"
             ]
         );
-        assert_eq!(sent[2]["params"]["baseInstructions"], "You are Isle");
+        assert_eq!(sent[2]["params"]["baseInstructions"], "You are Ondaero");
         assert_eq!(sent[2]["params"]["sandbox"], "read-only");
         assert_eq!(sent[2]["params"]["approvalPolicy"], "never");
         assert_eq!(sent[3]["params"]["input"][0]["text"], "hai");

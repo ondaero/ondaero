@@ -14,6 +14,7 @@ import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/ex
 import {DesktopAppInfo} from './src/appInfo.js';
 import {Bot, COLORS, NATURAL, SHAPES, paletteFor} from './src/bot.js';
 import {paintRim} from './src/glow.js';
+import {patchClass, patched, wanted} from './src/ruPatch.js';
 import {CARD_PAGES} from './src/homeRules.js';
 import {PROVIDER_ORDER, moveAmong, movePage, pageOrder, storedOrder} from './src/pageOrder.js';
 import {listenForSuperV} from './src/shortcutRecorder.js';
@@ -30,6 +31,23 @@ const ASSISTANT_INTERFACE = 'io.github.zickrian.isle.Assistant1';
 export default class IslePreferences extends ExtensionPreferences {
     // Island, Pages, Alerts, Assistant, AI Usage and About, in that order.
     fillPreferencesWindow(window) {
+        // Isle's settings in Russian when the session speaks it (ruPatch.js); the window's own process, so once.
+        if (!patched() && wanted()) {
+            patchClass(Gtk.Label, ['label']);
+            patchClass(Gtk.Button, ['label']);
+            patchClass(Gtk.CheckButton, ['label']);
+            patchClass(Gtk.Entry, ['placeholder_text']);
+            patchClass(Adw.PreferencesRow, ['title']);
+            patchClass(Adw.ActionRow, ['subtitle']);
+            patchClass(Adw.ExpanderRow, ['subtitle']);
+            patchClass(Adw.PreferencesGroup, ['title', 'description']);
+            patchClass(Adw.PreferencesPage, ['title', 'description']);
+            patchClass(Adw.StatusPage, ['title', 'description']);
+            patchClass(Adw.MessageDialog, ['heading', 'body']);
+            patchClass(Adw.AlertDialog, ['heading', 'body']);
+            patchClass(Adw.Toast, ['title']);
+            patchClass(Adw.ButtonContent, ['label']);
+        }
         const settings = this.getSettings();
         window.set_default_size(560, 680);
         window.add(this._islandPage(settings, window));
@@ -65,7 +83,7 @@ export default class IslePreferences extends ExtensionPreferences {
         header.append(new Gtk.Image({gicon: new Gio.FileIcon({file: logo}), pixel_size: 56,
             accessible_role: Gtk.AccessibleRole.PRESENTATION}));
         const names = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 2, valign: Gtk.Align.CENTER});
-        names.append(new Gtk.Label({label: 'Isle', css_classes: ['title-2'], xalign: 0}));
+        names.append(new Gtk.Label({label: 'Ondaero', css_classes: ['title-2'], xalign: 0}));
         names.append(new Gtk.Label({label: this.metadata['version-name'] ?? '', css_classes: ['dim-label'], xalign: 0}));
         header.append(names);
         const top = new Adw.PreferencesGroup();
@@ -91,10 +109,10 @@ export default class IslePreferences extends ExtensionPreferences {
         page.add(about);
 
         const reset = new Adw.PreferencesGroup({title: 'Settings'});
-        const resetRow = new Adw.ActionRow({title: 'Reset all settings', subtitle: 'Back to how Isle came; your data stays',
+        const resetRow = new Adw.ActionRow({title: 'Reset all settings', subtitle: 'Back to how Ondaero came; your data stays',
             activatable: true});
         resetRow.connect('activated', () => confirm(window, {
-            heading: 'Reset all of Isle’s settings?',
+            heading: 'Reset all of Ondaero’s settings?',
             body: 'Every option goes back to its default. Your tasks, events, clipboard history and files stay.',
             action: 'Reset',
         }, () => {
@@ -187,7 +205,7 @@ export default class IslePreferences extends ExtensionPreferences {
                 'own sign-in and plan.',
         });
         group.add(switchRow(settings, 'voice-assistant', 'AI Assistant',
-            'The shortcut and the ✦ in the open island. Off: Isle never asks an AI'));
+            'The shortcut and the ✦ in the open island. Off: Ondaero never asks an AI'));
         const shortcut = shortcutRow(settings, 'voice-shortcut', 'Shortcut', 'Opens the assistant and listens');
         settings.bind('voice-assistant', shortcut, 'sensitive', Gio.SettingsBindFlags.GET);
         group.add(shortcut);
@@ -196,7 +214,7 @@ export default class IslePreferences extends ExtensionPreferences {
         const automatic = installed.find(p => signedIn(p.id)) ?? installed[0];
         // Only the AIs installed here are offered; with none, the assistant says how to get one.
         const provider = choiceRow(settings, 'voice-provider', 'AI', installed.length
-            ? 'Answers with your own sign-in; Isle runs its actions'
+            ? 'Answers with your own sign-in; Ondaero runs its actions'
             : 'Install Claude Code, Codex, Grok, opencode, Pi or Antigravity (agy), and sign in', [
             ['auto', automatic ? `Automatic (${automatic.name})` : 'None installed'],
             ...installed.map(({id, name}) => [id, name]),
@@ -322,8 +340,8 @@ export default class IslePreferences extends ExtensionPreferences {
             title: 'About the AIs',
             description: 'Claude Code and Codex answer within your Claude or ChatGPT plan\'s limits; opencode and Pi ' +
                 'with the providers you signed in to in them (Pi searches no web). Antigravity\'s terms bar third-party tools from its ' +
-                'service; Isle only runs the official agy app, but use it at your own risk. Each is kept to ' +
-                'answering: commands and file changes go through Isle, which asks you first.',
+                'service; Ondaero only runs the official agy app, but use it at your own risk. Each is kept to ' +
+                'answering: commands and file changes go through Ondaero, which asks you first.',
         });
         page.add(notes);
         return page;
@@ -416,7 +434,7 @@ export default class IslePreferences extends ExtensionPreferences {
             const agentGroup = new Adw.PreferencesGroup({
                 title: 'AI Agents',
                 description: 'Answer your coding agents from the island when they ask, and know when they are done. ' +
-                    'On by default; off, Isle stops getting that agent\'s alerts.',
+                    'On by default; off, Ondaero stops getting that agent\'s alerts.',
             });
             for (const {provider, title, subtitle, hooked} of agents) {
                 const key = `agent-alerts-${provider}`;
@@ -424,7 +442,7 @@ export default class IslePreferences extends ExtensionPreferences {
                 // On, yet isled could not put the hook in (the AI's settings file had a mistake, say): the switch
                 // stays as the user set it, and the row says why nothing comes.
                 if (settings.get_boolean(key) && !hooked)
-                    row.subtitle = `Not connected: Isle could not add itself to ${title}’s settings. It connects once they are fixed`;
+                    row.subtitle = `Not connected: Ondaero could not add itself to ${title}’s settings. It connects once they are fixed`;
                 // Turned off or on here, it is tried again, and the island says how it went.
                 const changed = settings.connect(`changed::${key}`, () => (row.subtitle = subtitle));
                 row.connect('destroy', () => settings.disconnect(changed));
@@ -534,7 +552,7 @@ export default class IslePreferences extends ExtensionPreferences {
         });
         byShape();
         // Every clock row together: the format, then the island's clock, then the top bar's.
-        clock.add(choiceRow(settings, 'clock-format', 'Time format', '12- or 24-hour, wherever Isle shows the time', [
+        clock.add(choiceRow(settings, 'clock-format', 'Time format', '12- or 24-hour, wherever Ondaero shows the time', [
             ['system', 'As GNOME'],
             ['24h', '24-hour (20:40)'],
             ['12h', '12-hour (8:40 PM)'],
@@ -851,7 +869,7 @@ function agentsFound() {
     }
     return [
         {provider: 'claude', title: 'Claude Code', subtitle: 'Allow, deny or always allow, and when it is done'},
-        {provider: 'codex', title: 'Codex', subtitle: 'Allow or deny, and when it is done · in Codex, type /hooks once and allow Isle'},
+        {provider: 'codex', title: 'Codex', subtitle: 'Allow or deny, and when it is done · in Codex, type /hooks once and allow Ondaero'},
     ].filter(({provider}) => agents[provider]?.found).map(agent => ({...agent, hooked: Boolean(agents[agent.provider].hooked)}));
 }
 
@@ -1171,7 +1189,7 @@ function pagesGroup(settings, window) {
         arrows.set(name, {earlier, later});
     }
     const reset = new Gtk.Button({label: 'Reset Order', css_classes: ['flat'], valign: Gtk.Align.CENTER,
-        tooltip_text: 'Put the tabs back in Isle’s own order'});
+        tooltip_text: 'Put the tabs back in Ondaero’s own order'});
     reset.connect('clicked', () => settings.reset('page-order'));
     group.header_suffix = reset;
     const laidOut = [];
@@ -1272,7 +1290,7 @@ function usageOrderGroup(settings, window, found) {
         rows.set(id, {row, earlier: move(-1, 'go-up-symbolic', 'Move up'), later: move(1, 'go-down-symbolic', 'Move down')});
     }
     const reset = new Gtk.Button({label: 'Reset Order', css_classes: ['flat'], valign: Gtk.Align.CENTER,
-        tooltip_text: 'Put the plans back in Isle’s own order'});
+        tooltip_text: 'Put the plans back in Ondaero’s own order'});
     reset.connect('clicked', () => settings.reset('usage-order'));
     group.header_suffix = reset;
     const laidOut = [];
@@ -1927,7 +1945,7 @@ function shortcutTakenBy(accelerator, settings, ownKey) {
     const isle = [['voice-shortcut', 'Assistant'], ...SHORTCUT_PAGES.map(([name, title]) => [`shortcut-${name}`, title])];
     for (const [other, title] of isle) {
         if (other !== ownKey && same(settings.get_strv(other)))
-            return `Isle’s ${title} shortcut`;
+            return `Ondaero’s ${title} shortcut`;
     }
     return null;
 }
@@ -2095,18 +2113,18 @@ function updateFailure(output) {
     const all = lines.join('\n');
     const reasons = [
         // curl: no such host, refused, timed out, TLS or the connection dropped.
-        [/could not reach GitHub|^curl: \((6|7|28|35|56)\)/m, 'Isle couldn’t reach GitHub; check the internet connection'],
+        [/could not reach GitHub|^curl: \((6|7|28|35|56)\)/m, 'Ondaero couldn’t reach GitHub; check the internet connection'],
         [/GitHub limits how often/, 'GitHub limits how often it is asked; try again in an hour'],
         [/GitHub answered|^curl: \(22\)/m, 'GitHub had a problem just now; try again in a while'],
         [/no release .*was found/, 'That version isn’t on GitHub yet; try again later'],
         [/damaged|checksum|unexpected layout|download failed/, 'The download didn’t come through whole; try again'],
-        [/made for GNOME Shell (\d+ to \d+)/, 'This version of Isle doesn’t support this GNOME yet; nothing was changed'],
+        [/made for GNOME Shell (\d+ to \d+)/, 'This version of Ondaero doesn’t support this GNOME yet; nothing was changed'],
         [/No space left on device|Disk quota exceeded/, 'The disk is full; free some space and try again'],
-        [/Permission denied|Read-only file system/, 'Isle couldn’t write its files; try again'],
+        [/Permission denied|Read-only file system/, 'Ondaero couldn’t write its files; try again'],
         [/please install (\S+) first/, null],
         // Failures another try won't fix as it is: no build for this kind of computer, or one install at a time.
-        [/no ready-built Isle for/, 'There’s no ready-made Isle for this computer; build it from source instead'],
-        [/another install of Isle is running/, 'Another install of Isle is running; wait for it, then try again'],
+        [/no ready-built Isle for/, 'There’s no ready-made Ondaero for this computer; build it from source instead'],
+        [/another install of Isle is running/, 'Another install of Ondaero is running; wait for it, then try again'],
         // Settings' own line when the installer couldn't be started at all.
         [/the update didn.t start/, 'The update didn’t start; try again'],
     ];
@@ -2263,7 +2281,7 @@ function updateRows(settings, window, version, dir) {
             });
         }
         if (updating) {
-            show(null, [], `Updating to Isle ${last.version}…`, 'Downloading and installing; Settings can be closed');
+            show(null, [], `Updating to Ondaero ${last.version}…`, 'Downloading and installing; Settings can be closed');
         } else if (failed) {
             // Before "installed": one that stopped half way may have put part of it in place.
             update.label = 'Try Again';
@@ -2272,26 +2290,26 @@ function updateRows(settings, window, version, dir) {
                 `${why[0].toUpperCase()}${why.slice(1)}. Or paste the command in a terminal`, [copy, update]);
         } else if (installed && isNewer(installed, version)) {
             // Installed, here or from a terminal: the shell runs the old one until the next login.
-            show('object-select-symbolic', ['success'], `Isle ${installed} is installed`,
+            show('object-select-symbolic', ['success'], `Ondaero ${installed} is installed`,
                 'Log out and back in to finish', [logOutButton]);
         } else if (!on) {
             show('software-update-available-symbolic', ['dim-label'], 'Not checking for new versions',
                 'Turn it on below to hear when one is out');
         } else if (newer && packaged) {
             const arch = GLib.file_test('/etc/arch-release', GLib.FileTest.EXISTS);
-            show('software-update-available-symbolic', ['accent'], `Isle ${checked.latest} is out`, arch
+            show('software-update-available-symbolic', ['accent'], `Ondaero ${checked.latest} is out`, arch
                 ? 'Update it the way you installed it from the AUR, then log out and back in'
                 : `Download its .${GLib.file_test('/etc/debian_version', GLib.FileTest.EXISTS) ? 'deb' : 'rpm'} and open it to install, then log out and back in`,
             arch ? [how] : [how, download]);
         } else if (newer) {
             update.label = 'Update';
-            show('software-update-available-symbolic', ['accent'], `Isle ${checked.latest} is out`,
+            show('software-update-available-symbolic', ['accent'], `Ondaero ${checked.latest} is out`,
                 'Your tasks, events and settings stay', [update]);
         } else if (checked?.at_ms && checked.latest) {
             // Only once GitHub answered: a look that failed stamps the time too, with no version.
             show('object-select-symbolic', ['success'], 'You’re up to date', `Checked ${checkedWhen(checked.at_ms)}`);
         } else {
-            show('software-update-available-symbolic', ['dim-label'], 'Not checked yet', 'Isle asks GitHub once a day');
+            show('software-update-available-symbolic', ['dim-label'], 'Not checked yet', 'Ondaero asks GitHub once a day');
         }
     };
     update.connect('clicked', () => {
@@ -2331,7 +2349,7 @@ function updateRows(settings, window, version, dir) {
 function copyReport(window, row) {
     const isled = findProgram('isled');
     if (!isled) {
-        row.subtitle = 'Isle isn’t fully installed; install it again, then try this';
+        row.subtitle = 'Ondaero isn’t fully installed; install it again, then try this';
         return;
     }
     const process = Gio.Subprocess.new([isled, '--report'], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE);

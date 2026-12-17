@@ -1276,7 +1276,7 @@ fn title_of(hwnd: HWND) -> String {
 }
 
 /// The full path of process `pid`'s program.
-fn path_of(pid: u32) -> Option<String> {
+pub(super) fn path_of(pid: u32) -> Option<String> {
     let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
     let mut buffer = [0u16; 1024];
     let mut length = buffer.len() as u32;
@@ -1298,7 +1298,7 @@ fn path_of(pid: u32) -> Option<String> {
 }
 
 /// A program's description ("Microsoft Teams"), as the Start menu and the Task Manager name it.
-fn description(path: &str) -> Option<String> {
+pub(super) fn description(path: &str) -> Option<String> {
     let file = HSTRING::from(path);
     let size = unsafe { GetFileVersionInfoSizeW(&file, None) };
     if size == 0 {
@@ -1332,7 +1332,7 @@ fn description(path: &str) -> Option<String> {
 }
 
 /// A program's icon, read from its file by Windows' own shell and turned into pixels by Windows' imaging.
-fn icon_of(path: &str, id: u64) -> Option<Icon> {
+pub(super) fn icon_of(path: &str, id: u64) -> Option<Icon> {
     let mut large = HICON::default();
     unsafe {
         SHDefExtractIconW(

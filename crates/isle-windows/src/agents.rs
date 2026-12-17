@@ -39,7 +39,7 @@ impl Agent {
             ),
             Agent::Codex => (
                 "Codex",
-                "Allow or deny, and when it is done · in Codex, type /hooks once and allow Isle",
+                "Allow or deny, and when it is done · in Codex, type /hooks once and allow Ondaero",
             ),
         }
     }
@@ -73,10 +73,11 @@ impl Agent {
     }
 
     /// Its program's names on Windows: the native one, and npm's shim.
-    fn programs(self) -> [&'static str; 2] {
+    fn programs(self) -> &'static [&'static str] {
         match self {
-            Agent::Claude => ["claude.exe", "claude.cmd"],
-            Agent::Codex => ["codex.exe", "codex.cmd"],
+            Agent::Claude => &["claude.exe", "claude.cmd"],
+            // winget's Codex keeps its build's name.
+            Agent::Codex => &["codex.exe", "codex.cmd", "codex-x86_64-pc-windows-msvc.exe"],
         }
     }
 
@@ -138,6 +139,17 @@ pub fn program_dirs(
     dirs.push(profile.join(".local").join("bin"));
     if let Some(roaming) = roaming {
         dirs.push(roaming.join("npm"));
+    }
+    // winget's: its aliases, and Claude Code's package folder.
+    if let Some(local) = local {
+        let winget = local.join("Microsoft").join("WinGet");
+        dirs.push(winget.join("Links"));
+        dirs.push(
+            winget
+                .join("Packages")
+                .join("Anthropic.ClaudeCode_Microsoft.Winget.Source_8wekyb3d8bbwe"),
+        );
+        dirs.push(winget.join("Packages").join("OpenAI.Codex_Microsoft.Winget.Source_8wekyb3d8bbwe"));
     }
     // Codex's own installer (its install.ps1).
     if let Some(local) = local {
@@ -342,7 +354,7 @@ pub fn connected_words(agent: Agent) -> Words {
     Words {
         title: format!("{} is connected", agent.name()),
         subtitle: match agent {
-            Agent::Codex => "In Codex, type /hooks once and allow Isle",
+            Agent::Codex => "In Codex, type /hooks once and allow Ondaero",
             Agent::Claude => "Answer it from here when it asks",
         }
         .to_owned(),
@@ -758,7 +770,7 @@ mod tests {
         assert_eq!(tool_line("Bash", ""), "Bash");
         assert_eq!(
             connected_words(Agent::Codex).subtitle,
-            "In Codex, type /hooks once and allow Isle"
+            "In Codex, type /hooks once and allow Ondaero"
         );
         assert_eq!(refused_title("codex"), "Couldn’t turn on Codex alerts");
         let (icon, switched) = model_switched_words("codex", "Plus", "o5", "o4");

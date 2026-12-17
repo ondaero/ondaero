@@ -303,7 +303,7 @@ pub fn close(wanted: &str) -> Outcome {
     }
     if refused {
         return Outcome::failed(format!(
-            "{name} runs as administrator: Windows lets Isle not close it."
+            "{name} runs as administrator: Windows lets Ondaero not close it."
         ));
     }
     let until = Instant::now() + CLOSE_WAIT;

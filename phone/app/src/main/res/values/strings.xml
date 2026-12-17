@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ondaero</string>
+    <string name="phone_app">Телефон</string>
+    <string name="find_channel">Поиск телефона</string>
+    <string name="find_title">Ищете телефон?</string>
+    <string name="find_text">Нажмите, чтобы остановить звук</string>
+    <string name="find_stop">Остановить</string>
+    <string name="shortcut_task">Новая задача</string>
+    <string name="shortcut_remote">Пульт</string>
+    <string name="tile_timer">Таймер</string>
+    <string name="tile_music">Музыка</string>
+    <string name="widget_skip">Дальше</string>
+    <string name="widget_tasks">Задачи</string>
+    <string name="widget_empty">Всё сделано</string>
+    <string name="widget_timer_about">Общий таймер: запуск, пауза, обратный отсчёт</string>
+    <string name="widget_tasks_about">Общие задачи: отметить сделанное, добавить новую</string>
+    <string name="share_label">Отправить через Ondaero</string>
+</resources>

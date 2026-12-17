@@ -1,0 +1,21 @@
+[Unit]
+Description=Isle Sync: every device of a person, through one server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=lenovo
+WorkingDirectory=/opt/isle-hub
+ExecStart=/usr/bin/python3 -m isle_hub
+Environment=ISLE_HUB_TOKEN_FILE=/etc/isle-hub/token
+Environment=ISLE_HUB_DB=/var/lib/isle-hub/sync.db
+StateDirectory=isle-hub
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

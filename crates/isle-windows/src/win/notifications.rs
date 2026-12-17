@@ -695,6 +695,10 @@ impl App {
                 ..Decision::default()
             })
         });
+        // Quiet while the shared timer is on a focus (the notification is still on the page).
+        if self.focus_quiet() {
+            return;
+        }
         self.post(Alert {
             key: KEY,
             id: item.id.to_string(),

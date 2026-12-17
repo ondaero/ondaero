@@ -152,7 +152,7 @@ pub fn refusal(name: &str, error: &str) -> String {
         "not a JSON object",
         "not a list",
     ]) {
-        format!("{name}’s settings file has a mistake. Isle connects once it is fixed.")
+        format!("{name}’s settings file has a mistake. Ondaero connects once it is fixed.")
     } else {
         format!("Isle couldn’t change {name}’s settings. It tries again when they change.")
     }
@@ -294,7 +294,7 @@ mod tests {
         let broken = "/home/u/.claude/settings.json is not valid JSON; fix it first: expected value at line 3";
         assert_eq!(
             refusal("Claude Code", broken),
-            "Claude Code’s settings file has a mistake. Isle connects once it is fixed."
+            "Claude Code’s settings file has a mistake. Ondaero connects once it is fixed."
         );
         assert_eq!(
             refusal(

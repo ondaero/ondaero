@@ -8,6 +8,7 @@ import Meta from 'gi://Meta';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as Keyboard from 'resource:///org/gnome/shell/ui/status/keyboard.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as Signals from 'resource:///org/gnome/shell/misc/signals.js';
 
@@ -466,7 +467,7 @@ export class TopBar extends Signals.EventEmitter {
         }
         if (!wanted || this._barClock)
             return;
-        const button = new PanelMenu.Button(0.5, 'Isle clock', true);
+        const button = new PanelMenu.Button(0.5, 'Ondaero clock', true);
         button.add_style_class_name('isle-bar-clock');
         button.accessible_name = 'Calendar';
         this._barClockLabel = new St.Label({style_class: 'isle-bar-clock-label', y_align: Clutter.ActorAlign.CENTER});
@@ -836,6 +837,13 @@ export class KeyboardWatcher extends Signals.EventEmitter {
                 this.emit('caps-lock', capsLock);
             }
         });
+        // The keyboard layout switched (Super+Space, or another's shortcut): its name and short name.
+        this._sources = Keyboard.getInputSourceManager();
+        this._sourceChanged = this._sources.connect('current-source-changed', (_manager, old) => {
+            const source = this._sources.currentSource;
+            if (source && old && source !== old)
+                this.emit('layout', source.displayName, source.shortName);
+        });
     }
 
     /** Stops watching the keymap. */
@@ -843,5 +851,6 @@ export class KeyboardWatcher extends Signals.EventEmitter {
         // Tell no one about changes made while tearing down.
         this.disconnectAll();
         this._keymap.disconnect(this._keymapChanged);
+        this._sources.disconnect(this._sourceChanged);
     }
 }

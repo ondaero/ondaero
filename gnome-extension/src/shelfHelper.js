@@ -72,7 +72,7 @@ const NOT_FILES = /tab|x-moz-place/;
 const MAX_CRASHES = 3;
 const CRASH_WINDOW_US = 10 * 60 * 1000 * 1000;
 /** The helper's window, by its title or its program's name (in WM_CLASS). */
-const WINDOW_NAMES = ['Isle shelf', 'isle-shelf'];
+const WINDOW_NAMES = ['Ondaero shelf', 'isle-shelf'];
 /** A window this much off the size asked for is drawn at another scale than the island's. */
 const SCALE_SLACK = 0.1;
 const MAX_CORRECTIONS = 2;

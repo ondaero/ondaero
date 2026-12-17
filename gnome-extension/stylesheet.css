@@ -1441,6 +1441,41 @@
   color: #ffffff;
 }
 
+/* The answer to a phone's message (pages/reply.js). */
+.isle-reply-column { spacing: 16px; padding: 0 22px; }
+.isle-reply-head { spacing: 12px; }
+.isle-reply-badge {
+  width: 40px; height: 40px; border-radius: 999px;
+  background-color: rgba(10, 132, 255, 0.22);
+}
+.isle-reply-who { font-size: 14px; font-weight: 600; }
+.isle-reply-said { font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+.isle-reply-row { spacing: 10px; }
+.isle-reply-field { font-size: 14px; padding: 11px 16px; }
+.isle-reply-send {
+  width: 42px; height: 42px; border-radius: 999px; color: #ffffff;
+  background-color: rgba(10, 132, 255, 0.35);
+  transition-duration: 150ms;
+}
+.isle-reply-send:checked { background-color: #0a84ff; }
+.isle-reply-send:checked:hover { background-color: #2b95ff; }
+
+/* The Shelf's strip for sending a file to another device (pages/sendFiles.js). */
+.isle-send { background-color: rgba(0, 0, 0, 0.88); border-radius: 16px; padding: 10px 14px 14px 16px; spacing: 10px; }
+.isle-send-head { spacing: 8px; }
+.isle-send-title { font-size: 13px; font-weight: 600; }
+.isle-send-files { spacing: 6px; }
+.isle-send-file { border-radius: 999px; padding: 4px 12px; background-color: rgba(255, 255, 255, 0.08); max-width: 160px; }
+.isle-send-file:hover { background-color: rgba(255, 255, 255, 0.14); }
+.isle-send-file:checked { background-color: rgba(255, 255, 255, 0.26); }
+.isle-send-file-name { font-size: 12px; }
+.isle-send-devices { spacing: 8px; }
+.isle-send-device { border-radius: 999px; padding: 8px 14px; background-color: rgba(10, 132, 255, 0.3); transition-duration: 150ms; }
+.isle-send-device:hover { background-color: rgba(10, 132, 255, 0.7); }
+.isle-send-device-box { spacing: 8px; }
+.isle-send-device-name { font-size: 13px; color: #ffffff; }
+.isle-send-none { font-size: 13px; color: rgba(255, 255, 255, 0.55); }
+
 /* Large type: begin (written by scripts/large-type.py, not by hand) */
 .isle-page.isle-large .isle-pill-small { font-size: 13.5px; }
 .isle-page.isle-large .isle-empty-title { font-size: 17px; }
@@ -1568,6 +1603,13 @@
 .isle-page.isle-large .isle-home-timer-time { font-size: 19px; }
 .isle-page.isle-large .isle-home-timer-label { font-size: 11px; }
 .isle-page.isle-large .isle-home-card-calendar .isle-cal-six-weeks .isle-cal-day { font-size: 11px; }
+.isle-page.isle-large .isle-reply-who { font-size: 15.5px; }
+.isle-page.isle-large .isle-reply-said { font-size: 13.5px; }
+.isle-page.isle-large .isle-reply-field { font-size: 15.5px; }
+.isle-page.isle-large .isle-send-title { font-size: 14.5px; }
+.isle-page.isle-large .isle-send-file-name { font-size: 13.5px; }
+.isle-page.isle-large .isle-send-device-name { font-size: 14.5px; }
+.isle-page.isle-large .isle-send-none { font-size: 14.5px; }
 /* Large type: end */
 
 /* ── Glass theme ──────────────────────────────────────── */
@@ -2052,3 +2094,10 @@
 #isleIsland.isle-glass-dark .isle-call-control:checked,
 #isleIsland.isle-glass-dark .isle-cal-world-toggle:checked,
 #isleIsland.isle-glass-dark .isle-dnd-toggle:checked { box-shadow: none; }
+
+#isleIsland.isle-accent-system .isle-reply-badge { background-color: st-transparentize(-st-accent-color, 0.78); }
+#isleIsland.isle-accent-system .isle-reply-send { background-color: st-transparentize(-st-accent-color, 0.65); }
+#isleIsland.isle-accent-system .isle-reply-send:checked { color: -st-accent-fg-color; background-color: -st-accent-color; }
+#isleIsland.isle-accent-system .isle-reply-send:checked:hover { background-color: st-lighten(-st-accent-color, 5%); }
+#isleIsland.isle-accent-system .isle-send-device { background-color: st-transparentize(-st-accent-color, 0.7); }
+#isleIsland.isle-accent-system .isle-send-device:hover { background-color: st-transparentize(-st-accent-color, 0.3); }

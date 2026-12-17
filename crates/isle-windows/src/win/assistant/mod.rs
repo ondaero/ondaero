@@ -1309,7 +1309,7 @@ impl App {
             subtitle: if failed {
                 report.hint.clone()
             } else {
-                "Isle Assistant".into()
+                "Ondaero Assistant".into()
             },
             tone: Some(if failed {
                 crate::look::RED
@@ -1328,7 +1328,7 @@ impl App {
     }
 }
 
-/// The user's Claude Code sign-in settings, in a file of Isle's own (as isled hands them over): on the command line
+/// The user's Claude Code sign-in settings, in a file of Ondaero's own (as isled hands them over): on the command line
 /// any program could read an API key in them.
 fn sign_in_file(local: &Path) -> Option<PathBuf> {
     let path = local.join("claude-sign-in.json");

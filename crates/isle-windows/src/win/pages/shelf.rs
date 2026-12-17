@@ -124,6 +124,20 @@ pub enum Ask {
     Clip(ClipAsk),
     /// Sharing with a phone.
     Phone(PhoneAsk),
+    /// The send button on a file: the devices to send it to.
+    Send(String),
+    /// One of those devices, by its id at the server.
+    SendTo(String),
+    /// The devices' strip closed.
+    SendCancel,
+}
+
+/// A file on its way to another device: which, and the devices online to choose from (id, name, icon).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sending {
+    pub uri: String,
+    pub name: String,
+    pub peers: Vec<(String, String, &'static str)>,
 }
 
 /// A preview's pixels until first drawn, then also the bitmap made of them on the island's device (the pixels kept:
@@ -210,6 +224,8 @@ pub struct ShelfPage {
     pub clips: clips::ClipsView,
     /// The Phone tab, while sharing.
     phone: phone::PhoneView,
+    /// A file being sent: the devices' strip over the files.
+    pub sending: Option<Sending>,
     /// Why sharing couldn't start, said in the Files tab's hint until then.
     share_error: Option<(String, Instant)>,
     tab: Tab,
@@ -242,6 +258,7 @@ impl Default for ShelfPage {
             shown: true,
             clips: clips::ClipsView::default(),
             phone: phone::PhoneView::default(),
+            sending: None,
             share_error: None,
             tab: Tab::Clipboard,
             tab_at: None,
@@ -874,6 +891,9 @@ impl ShelfPage {
             }
             x += cx.px(TILE_WIDTH + TILE_SPACING);
         }
+        if let Some(sending) = &self.sending {
+            draw_sending(cx, view, sending);
+        }
     }
 
     /// One file's tile: its preview with "Copied" over it, × and ↓ over its corners, its name under it.
@@ -956,6 +976,35 @@ impl ShelfPage {
             }
             if hover {
                 cx.target(save, Action::Shelf(Ask::Save(item.uri.clone())));
+            }
+        }
+        // ➚ under the pointer, at the preview's lower right: to another device.
+        if self.sending.is_none() {
+            let send = Rect::new(
+                tile.x + cx.px(corner),
+                frame_top + cx.px(FRAME_HEIGHT - REMOVE),
+                cx.px(REMOVE),
+                cx.px(REMOVE),
+            );
+            let opacity = {
+                let hover_state = self.hover.borrow();
+                let t = hover_state
+                    .since
+                    .map(|since| ease_out(progress(cx.now, since, SAVE_FADE)))
+                    .unwrap_or(1.0);
+                if hover_state.now.as_deref() == Some(item.uri.as_str()) {
+                    t
+                } else if hover_state.before.as_deref() == Some(item.uri.as_str()) {
+                    1.0 - t
+                } else {
+                    0.0
+                }
+            };
+            if opacity > 0.0 {
+                disc_button(cx, send, "isle-send-symbolic", opacity);
+            }
+            if hover {
+                cx.target(send, Action::Shelf(Ask::Send(item.uri.clone())));
             }
         }
         // The name, two lines' room, a shorter one in its middle.
@@ -1202,6 +1251,69 @@ fn segment_checked(cx: &Cx, rect: Rect) {
 
 /// A small round button over a tile's corner (`.isle-shelf-remove`): grey, lighter under the pointer, its icon
 /// 10 px, all at `opacity`.
+/// The devices' strip over the files: the file's name, a pill for each device online, and × to close it.
+fn draw_sending(cx: &Cx, view: Rect, sending: &Sending) {
+    // The files dimmed behind it, the whole strip taking clicks (none reach a tile under it).
+    cx.pill(view, cx.px(TILE_RADIUS), cx.rgba([0.0, 0.0, 0.0], 0.82));
+    cx.target(view, Action::Shelf(Ask::SendCancel));
+    let close = Rect::new(view.right() - cx.px(30.0), view.y + cx.px(8.0), cx.px(22.0), cx.px(22.0));
+    disc_button(cx, close, "isle-close-symbolic", 1.0);
+    cx.target(close, Action::Shelf(Ask::SendCancel));
+    let title = format!("Отправить «{}»", sending.name);
+    let title = cx.fitted(&title, Style::RowTitle, view.w - cx.px(90.0));
+    let pill_h = cx.px(34.0);
+    let gap = cx.px(12.0);
+    let title_h = title.as_ref().map_or(0.0, |t| t.height);
+    let top = view.y + (view.h - title_h - gap - pill_h) / 2.0;
+    if let Some(title) = &title {
+        let _ = title.draw(cx.context, view.x + (view.w - title.width) / 2.0, top, cx.white(1.0));
+    }
+    let row_y = top + title_h + gap;
+    if sending.peers.is_empty() {
+        if let Some(words) = cx.line("Других устройств сейчас нет в сети", Style::RowBody) {
+            let _ = words.draw(
+                cx.context,
+                view.x + (view.w - words.width) / 2.0,
+                row_y + (pill_h - words.height) / 2.0,
+                cx.white(0.55),
+            );
+        }
+        return;
+    }
+    let icon = cx.px(16.0);
+    let pad = cx.px(14.0);
+    let inner = cx.px(8.0);
+    let spacing = cx.px(8.0);
+    let names: Vec<_> = sending
+        .peers
+        .iter()
+        .map(|(_, name, _)| cx.fitted(name, Style::RowBody, cx.px(150.0)))
+        .collect();
+    let widths: Vec<f64> = names
+        .iter()
+        .map(|name| pad * 2.0 + icon + inner + name.as_ref().map_or(0.0, |n| n.width))
+        .collect();
+    let total = widths.iter().sum::<f64>() + spacing * (widths.len().saturating_sub(1)) as f64;
+    let mut x = view.x + ((view.w - total) / 2.0).max(cx.px(10.0));
+    let accent = crate::look::accent();
+    for (((id, _, glyph), name), width) in sending.peers.iter().zip(&names).zip(&widths) {
+        let pill = Rect::new(x, row_y, *width, pill_h);
+        let lit = cx.hover(pill, super::HOVER);
+        cx.pill(pill, pill_h / 2.0, cx.rgba(accent, 0.28 + 0.5 * lit));
+        cx.icon(glyph, x + pad, row_y + (pill_h - icon) / 2.0, icon, 1.0);
+        if let Some(name) = name {
+            let _ = name.draw(
+                cx.context,
+                x + pad + icon + inner,
+                row_y + (pill_h - name.height) / 2.0,
+                cx.white(1.0),
+            );
+        }
+        cx.target(pill, Action::Shelf(Ask::SendTo(id.clone())));
+        x += width + spacing;
+    }
+}
+
 fn disc_button(cx: &Cx, rect: Rect, icon: &'static str, opacity: f64) {
     let grey = |hover: bool| {
         let [r, g, b]: [u8; 3] = if hover {

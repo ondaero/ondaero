@@ -545,9 +545,9 @@ pub fn task_asks(
         id: id.to_owned(),
         title: why.to_owned(),
         subtitle: if root {
-            "Isle wants to run this \u{b7} asks for your password"
+            "Ondaero wants to run this \u{b7} asks for your password"
         } else {
-            "Isle wants to run this"
+            "Ondaero wants to run this"
         }
         .to_owned(),
         tone: Some(crate::look::ORANGE),

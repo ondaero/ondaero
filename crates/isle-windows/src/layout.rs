@@ -390,7 +390,7 @@ pub fn room(settings: &Settings) -> (f64, f64) {
 }
 
 /// How far below its display's top (`top`) the island's window hangs, in pixels: from where the work area begins, below
-/// the toolbars other apps keep at the top, but never below the start of Isle's own strip.
+/// the toolbars other apps keep at the top, but never below the start of Ondaero's own strip.
 pub fn below_bars(top: i32, work_top: i32, own: Option<i32>, pill: Option<f64>) -> i32 {
     let kept = (own.map_or(work_top, |own| own.min(work_top)) - top).max(0);
     match pill {

@@ -25,6 +25,8 @@ subtle.workspace = true
 
 # Everything that draws or talks to Windows; on Linux only the parts that are sums are built (and tested).
 [target.'cfg(windows)'.dependencies]
+# The 2.4G receivers' own protocols (win/dongles.rs): plain HID, no C library.
+hidapi = { version = "2", default-features = false, features = ["windows-native"] }
 windows-core = "0.101"
 windows-numerics = "0.101"
 windows-future = "0.101"

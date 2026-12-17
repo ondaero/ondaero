@@ -244,7 +244,7 @@ pub fn hide_from_capture(window: HWND, hide: bool) {
 }
 
 impl super::App {
-    /// Settings' "Hide Isle from screen captures", on the island and its copies on other displays.
+    /// Settings' "Hide Ondaero from screen captures", on the island and its copies on other displays.
     pub(super) fn capture_settings(&mut self) {
         let hide = self.settings.hide_from_capture;
         hide_from_capture(self.island.hwnd, hide);

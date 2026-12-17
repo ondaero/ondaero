@@ -283,7 +283,7 @@ impl Default for Settings {
             event_alert_minutes: 5,
             world_clocks: true,
             app_usage: false,
-            devices_page: false,
+            devices_page: true,
             privacy_indicators: true,
             alert_power: true,
             alert_bluetooth: true,
@@ -443,7 +443,7 @@ impl Settings {
         let may_save = whole || keep_aside(path, &bytes);
         if !whole {
             crate::report::trouble(
-                "The settings couldn\u{2019}t all be read; the rest are as Isle came, the file kept beside them",
+                "The settings couldn\u{2019}t all be read; the rest are as Ondaero came, the file kept beside them",
             );
         }
         (Self::parse(&text), may_save)
@@ -490,9 +490,10 @@ fn keep_aside(path: &Path, bytes: &[u8]) -> bool {
 
 /// The pages that can be moved, in Isle's own order (pageOrder.js's DEFAULT_ORDER); the Call's tab is not among
 /// them: it comes first, and only during a call.
-pub const PAGE_ORDER: [&str; 10] = [
+pub const PAGE_ORDER: [&str; 11] = [
     "home",
     "music",
+    "mixer",
     "notifications",
     "focus",
     "reminders",
@@ -580,6 +581,7 @@ mod tests {
                 "devices",
                 "usage",
                 "music",
+                "mixer",
                 "notifications",
                 "focus",
                 "reminders",
@@ -588,7 +590,7 @@ mod tests {
         );
         // Moved up, it swaps with the one before; at an end it stays; back in Isle's order, nothing is stored.
         let moved = move_page(&[], "focus", -1);
-        assert_eq!(&moved[..4], ["home", "music", "focus", "notifications"]);
+        assert_eq!(&moved[..5], ["home", "music", "mixer", "focus", "notifications"]);
         assert_eq!(move_page(&[], "home", -1), Vec::<String>::new());
         assert_eq!(move_page(&moved, "focus", 1), Vec::<String>::new());
     }
@@ -826,7 +828,7 @@ mod tests {
         );
         // The bug report says so.
         assert!(crate::report::troubles().iter().any(|line| line.ends_with(
-            "The settings couldn\u{2019}t all be read; the rest are as Isle came, the file kept beside them"
+            "The settings couldn\u{2019}t all be read; the rest are as Ondaero came, the file kept beside them"
         )));
         // A later file cut short is kept beside the first, never over it.
         std::fs::write(&path, r#"{"shape": "pill","#).unwrap();
@@ -913,6 +915,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn a_file_that_cannot_be_read_is_never_saved_over() {
         use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("isle-windows-locked-{}", std::process::id()));

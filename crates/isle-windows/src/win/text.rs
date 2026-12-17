@@ -445,6 +445,7 @@ fn wrap(
         DWRITE_TRIMMING_GRANULARITY_WORD, DWRITE_WORD_WRAPPING_EMERGENCY_BREAK, IDWriteTextLayout1,
     };
     use windows::core::Interface;
+    let words = super::ru::tr(words);
     let wide: Vec<u16> = words.encode_utf16().collect();
     unsafe {
         let layout: IDWriteTextLayout1 = graphics

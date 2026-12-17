@@ -378,7 +378,7 @@ impl App {
             },
             "done_task" | "remove_task" => {
                 let Some(id) = id_of(action) else {
-                    return failed("id must be the number of a [#n] in what Isle knows");
+                    return failed("id must be the number of a [#n] in what Ondaero knows");
                 };
                 let worked = if action["type"] == "done_task" {
                     self.todo_done(id)
@@ -410,9 +410,9 @@ impl App {
             "remove_event" => match id_of(action) {
                 Some(id) if self.calendar_remove(id) => done(""),
                 Some(id) => failed(format!(
-                    "there is no event [#{id}] of Isle's own (one from a Windows calendar cannot be removed here)"
+                    "there is no event [#{id}] of Ondaero's own (one from a Windows calendar cannot be removed here)"
                 )),
-                None => failed("id must be the number of a [#n] in what Isle knows"),
+                None => failed("id must be the number of a [#n] in what Ondaero knows"),
             },
             "remind" => {
                 let minutes = action["minutes"].as_f64().unwrap_or(0.0);
@@ -440,7 +440,7 @@ impl App {
             "cancel_reminder" => match id_of(action) {
                 Some(id) if self.reminder_cancel(id) => done(""),
                 Some(id) => failed(format!("there is no reminder [#{id}]")),
-                None => failed("id must be the number of a [#n] in what Isle knows"),
+                None => failed("id must be the number of a [#n] in what Ondaero knows"),
             },
             "volume" => self.act_volume(action),
             "open_folder" | "open_file" => {
@@ -474,7 +474,7 @@ impl App {
             },
             "notifications" => {
                 self.open_on(Kind::Notifications);
-                done("Isle's Notifications page is open")
+                done("Ondaero's Notifications page is open")
             }
             ai::WRITE => {
                 let words = action["text"].as_str().unwrap_or_default();

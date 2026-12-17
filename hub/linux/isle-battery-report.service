@@ -1,0 +1,11 @@
+[Unit]
+Description=Isle: tell the hub this computer's battery
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/isle-battery-report
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

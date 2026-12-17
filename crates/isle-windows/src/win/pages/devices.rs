@@ -9,7 +9,10 @@ use crate::battery::Place;
 use crate::devices::{Device, LOW_BATTERY};
 use crate::look;
 use crate::win::text::Style;
+use crate::win::desk::switches::Radio;
+use crate::win::dongles::Radios;
 use crate::win::{battery, paint};
+use super::{Action, HOVER};
 
 /// The room between cards, and a card's height (GAP, CARD_HEIGHT); three rows of them show at once (ROWS_SHOWN).
 const GAP: f64 = 8.0;
@@ -70,6 +73,8 @@ pub struct DevicesPage {
     pub tint: u8,
     /// The connected devices, in the order they came.
     pub devices: Vec<Device>,
+    /// Wi-Fi's and Bluetooth's switches.
+    pub radios: Radios,
     /// How far the cards are scrolled, the most they can be, and how tall they show, in pixels (as last drawn).
     scrolled: Cell<f64>,
     most: Cell<f64>,
@@ -79,7 +84,7 @@ pub struct DevicesPage {
 impl DevicesPage {
     /// Whether its tab shows: once turned on, and only while a device is connected.
     pub fn available(&self) -> bool {
-        self.on && !self.devices.is_empty()
+        self.on
     }
 
     /// Whether its tab has the dot: never.
@@ -98,16 +103,21 @@ impl DevicesPage {
     }
 
     pub fn draw(&self, cx: &Cx, area: Rect) {
+        let glass = Glass::of(cx, self.tint);
+        // The radios' switches along the top, the cards under them.
+        let switches = cx.px(SWITCH_HEIGHT);
+        let top = area.y + cx.px(PAGE_TOP);
+        draw_switches(cx, self.radios, Rect::new(area.x, top, area.w, switches), &glass);
         let count = self.devices.len();
         if count == 0 {
             return;
         }
-        let glass = Glass::of(cx, self.tint);
+        let below = switches + cx.px(GAP);
         let view = Rect::new(
             area.x,
-            area.y + cx.px(PAGE_TOP),
+            top + below,
             area.w,
-            (area.h - cx.px(PAGE_TOP)).max(0.0),
+            (area.h - cx.px(PAGE_TOP) - below).max(0.0),
         );
         // Up to three a row each, then two side by side; three rows to the page share its height, 52 px at most.
         let columns = if count <= 3 { 1 } else { 2 };
@@ -220,6 +230,53 @@ fn draw_card(cx: &Cx, device: &Device, rect: Rect, card: &Card, glass: &Glass) {
     );
 }
 
-/// What a click on the page asks for: nothing (its cards are only to read).
+/// The radios' switches' height.
+const SWITCH_HEIGHT: f64 = 34.0;
+
+/// Wi-Fi's and Bluetooth's switches side by side in `rect`: each lit while on, pressed to turn it the other way.
+fn draw_switches(cx: &Cx, radios: Radios, rect: Rect, glass: &Glass) {
+    let gap = cx.px(GAP);
+    let half = ((rect.w - gap) / 2.0).floor();
+    let items = [
+        (Radio::WiFi, "isle-wifi-symbolic", "Wi-Fi", radios[0]),
+        (Radio::Bluetooth, "isle-bluetooth-symbolic", "Bluetooth", radios[1]),
+    ];
+    for (index, (radio, icon, name, state)) in items.into_iter().enumerate() {
+        let x = rect.x + index as f64 * (half + gap);
+        let button = Rect::new(x, rect.y, half, rect.h);
+        let on = state == Some(true);
+        let lit = cx.hover(button, HOVER);
+        let fill = if on {
+            cx.rgba(if glass.on { GREEN_GLASS } else { look::GREEN }, 0.35 + 0.1 * lit)
+        } else {
+            cx.white(0.07 + 0.05 * lit)
+        };
+        cx.pill(button, button.h / 2.0, fill);
+        let size = cx.px(16.0);
+        let icon_x = button.x + cx.px(14.0);
+        let middle = button.y + button.h / 2.0;
+        cx.icon(icon, icon_x, middle - size / 2.0, size, if state.is_some() { 1.0 } else { 0.4 });
+        let label = match state {
+            Some(true) => format!("{name}: on"),
+            Some(false) => format!("{name}: off"),
+            None => format!("{name}: none"),
+        };
+        if let Some(text) = cx.fitted(&label, Style::DeviceName, button.w - cx.px(44.0)) {
+            let _ = text.draw(
+                cx.context,
+                icon_x + size + cx.px(10.0),
+                middle - text.height / 2.0,
+                cx.white(if state.is_some() { 1.0 } else { 0.5 }),
+            );
+        }
+        if state.is_some() {
+            cx.target(button, Action::Devices(Ask::Radio(radio)));
+        }
+    }
+}
+
+/// What a click on the page asks for: Wi-Fi or Bluetooth turned the other way.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Ask {}
+pub enum Ask {
+    Radio(Radio),
+}

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 // Older lists also stored due times and alert flags; serde skips them.
@@ -19,6 +21,9 @@ pub struct TodoItem {
 pub struct TodoList {
     items: Vec<TodoItem>,
     next_id: u64,
+    /// The tasks shared with the other devices (Isle Sync): each one's id there, by its own.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    shared: BTreeMap<u64, String>,
 }
 
 impl TodoList {
@@ -70,6 +75,7 @@ impl TodoList {
         let before = self.items.len();
         self.items
             .retain(|item| !item.done || item.done_at_ms.is_some_and(|at| at >= day_start));
+        self.forget_gone();
         self.items.len() != before
     }
 
@@ -77,12 +83,70 @@ impl TodoList {
     pub fn remove(&mut self, id: u64) -> bool {
         let before = self.items.len();
         self.items.retain(|item| item.id != id);
+        self.forget_gone();
         self.items.len() != before
     }
 
     /// Deletes every finished task.
     pub fn clear_done(&mut self) {
         self.items.retain(|item| !item.done);
+        self.forget_gone();
+    }
+
+    /// A task's id on the other devices, once it is shared.
+    pub fn shared_id(&self, id: u64) -> Option<&str> {
+        self.shared.get(&id).map(String::as_str)
+    }
+
+    /// The task shared as `shared_id`, by its own id.
+    pub fn local_id(&self, shared_id: &str) -> Option<u64> {
+        self.shared
+            .iter()
+            .find(|(_, shared)| *shared == shared_id)
+            .map(|(id, _)| *id)
+    }
+
+    /// A task now shared as `shared_id`.
+    pub fn share(&mut self, id: u64, shared_id: &str) {
+        if self.items.iter().any(|item| item.id == id) {
+            self.shared.insert(id, shared_id.to_owned());
+        }
+    }
+
+    /// A task another device shared, taken in (or, known already, made as it is there); its own id.
+    pub fn take_shared(
+        &mut self,
+        shared_id: &str,
+        title: &str,
+        done: bool,
+        done_at_ms: Option<i64>,
+    ) -> Option<u64> {
+        let id = match self.local_id(shared_id) {
+            Some(id) => id,
+            None => {
+                let id = self.add(title)?;
+                self.shared.insert(id, shared_id.to_owned());
+                id
+            }
+        };
+        let item = self.find(id)?;
+        if !title.trim().is_empty() {
+            item.title = title.trim().to_owned();
+        }
+        item.done = done;
+        item.done_at_ms = if done {
+            done_at_ms.or(item.done_at_ms)
+        } else {
+            None
+        };
+        Some(id)
+    }
+
+    /// The ids of tasks no longer here forgotten.
+    fn forget_gone(&mut self) {
+        let items = &self.items;
+        self.shared
+            .retain(|id, _| items.iter().any(|item| item.id == *id));
     }
 
     /// The task with this id, to change in place.
@@ -144,5 +208,21 @@ mod tests {
         let list: TodoList = serde_json::from_str(json).unwrap();
         assert_eq!(list.items()[0].title, "Old");
         assert_eq!(list.items()[0].done_at_ms, None);
+    }
+
+    #[test]
+    fn shared_tasks_keep_their_ids_until_deleted() {
+        let mut list = TodoList::default();
+        let own = list.add("Milk").unwrap();
+        list.share(own, "a-1");
+        let theirs = list.take_shared("b-2", "Bread", true, Some(5)).unwrap();
+        assert_eq!(list.local_id("b-2"), Some(theirs));
+        assert_eq!(list.take_shared("b-2", "Bread!", false, None), Some(theirs));
+        assert_eq!(list.items()[1].title, "Bread!");
+        assert!(!list.items()[1].done);
+        let again: TodoList = serde_json::from_str(&serde_json::to_string(&list).unwrap()).unwrap();
+        assert_eq!(again.shared_id(own), Some("a-1"));
+        list.remove(own);
+        assert_eq!(list.local_id("a-1"), None);
     }
 }

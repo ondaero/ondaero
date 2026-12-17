@@ -301,7 +301,7 @@ export const FilesView = GObject.registerClass({
         // The same words as the helper's (crates/isle-shelf), which keeps its own see-through.
         let title = 'No files on the shelf', hint = 'Drop files here, then drag them into any app';
         if (!this._helperAvailable)
-            [title, hint] = ['No files on the shelf', 'Dropping files here isn’t set up; install Isle again to add it'];
+            [title, hint] = ['No files on the shelf', 'Dropping files here isn’t set up; install Ondaero again to add it'];
         else if (dragging && this._dropOver && this._refusal === 'local')
             [title, hint] = ['Only files on this computer', 'Links and files online can’t be kept'];
         else if (dragging && this._dropOver && this._refusal)

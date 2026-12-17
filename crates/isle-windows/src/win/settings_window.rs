@@ -720,7 +720,7 @@ impl SettingsWindow {
                 );
             }
             // Above the list, Isle and its version, as Windows' Settings has the account there.
-            if let Ok(name) = Text::new(graphics, "Isle", &heading_font, 0.0) {
+            if let Ok(name) = Text::new(graphics, "Ondaero", &heading_font, 0.0) {
                 let _ = name.draw(context, 22.0 * s, PAGE_TOP * s, ui.text);
                 if let Ok(version) = Text::new(
                     graphics,
@@ -971,7 +971,7 @@ impl SettingsWindow {
                     let lit = target.is_some() && hover == Some(Spot::Link(link));
                     let ink = if target.is_some() {
                         ui.accent
-                    } else if words.starts_with("Isle") {
+                    } else if words.starts_with("Ondaero") {
                         ui.text
                     } else {
                         ui.secondary
@@ -1515,7 +1515,7 @@ impl SettingsWindow {
             });
             return Asked::Nothing;
         };
-        // Another of Isle's own already.
+        // Another of Ondaero's own already.
         let mine = (key != Key::VoiceShortcut && settings.voice_shortcut == name)
             || settings.shortcuts.iter().any(|(page, text)| {
                 *text == name && !matches!(key, Key::PageShortcut(p) if p == page)

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- Not on Google Play for now: the lasting line to the hub needs the battery left unrestricted. -->
+    <issue id="BatteryLife" severity="ignore" />
+</lint>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long press on Isle Phone's icon: straight to a new task, or to the remote. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_task"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_task"
+        android:shortcutShortLabel="@string/shortcut_task">
+        <intent
+            android:action="app.isle.phone.NEW_TASK"
+            android:targetClass="app.isle.phone.MainActivity"
+            android:targetPackage="app.isle.phone" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="remote"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_remote"
+        android:shortcutShortLabel="@string/shortcut_remote">
+        <intent
+            android:action="app.isle.phone.REMOTE"
+            android:targetClass="app.isle.phone.MainActivity"
+            android:targetPackage="app.isle.phone" />
+    </shortcut>
+</shortcuts>

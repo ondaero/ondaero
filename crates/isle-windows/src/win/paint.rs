@@ -318,6 +318,7 @@ impl Text {
         format: &IDWriteTextFormat3,
         spacing: f64,
     ) -> Result<Self> {
+        let words = super::ru::tr(words);
         let wide: Vec<u16> = words.encode_utf16().collect();
         unsafe {
             let layout: IDWriteTextLayout1 = graphics

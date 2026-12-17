@@ -183,7 +183,7 @@ impl HomePage {
             Kind::Usage => usage(cx, body, s.usage),
             Kind::Apps => apps(cx, body, s.apps),
             Kind::Devices => devices(cx, body, s.devices),
-            Kind::Home | Kind::Call | Kind::Shelf | Kind::Timer => {}
+            Kind::Home | Kind::Call | Kind::Shelf | Kind::Timer | Kind::Mixer | Kind::Reply => {}
         }
     }
 

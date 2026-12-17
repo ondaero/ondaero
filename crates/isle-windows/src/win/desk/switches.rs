@@ -69,7 +69,7 @@ pub fn dark_mode(on: bool) -> Outcome {
 }
 
 /// A radio the assistant switches.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Radio {
     WiFi,
     Bluetooth,

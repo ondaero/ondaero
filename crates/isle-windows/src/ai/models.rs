@@ -6,7 +6,7 @@ use std::sync::{Mutex, PoisonError};
 use isle_assistant::models::{CLAUDE_ALIASES, Catalog, Saved, agy_medium, fallback, is_fable};
 use isle_assistant::provider::Provider;
 
-/// What Isle knows of the AIs' models now.
+/// What Ondaero knows of the AIs' models now.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Known {
     /// What models.json keeps, once read (`loaded`).

@@ -37,6 +37,8 @@ pub enum Choice {
     HideInFullscreen,
     OpenOnHover,
     StartWithWindows,
+    /// The clipboard's text or link, sent to the phone.
+    SendToPhone,
     Quit,
 }
 
@@ -51,6 +53,7 @@ const CHOICES: &[(u32, Choice)] = &[
     (40, Choice::OpenOnHover),
     (41, Choice::HideInFullscreen),
     (42, Choice::StartWithWindows),
+    (50, Choice::SendToPhone),
     (99, Choice::Quit),
 ];
 
@@ -111,7 +114,7 @@ impl Tray {
             hIcon: self.icon,
             ..Default::default()
         };
-        let tip: Vec<u16> = "Isle".encode_utf16().collect();
+        let tip: Vec<u16> = "Ondaero".encode_utf16().collect();
         data.szTip[..tip.len()].copy_from_slice(&tip);
         data
     }
@@ -148,7 +151,7 @@ pub fn menu(
                     text,
                 );
             };
-            item(menu, 1, w!("Open Isle"), false);
+            item(menu, 1, w!("Open Ondaero"), false);
             item(menu, 2, w!("Settings\u{2026}"), false);
             if let Some(version) = update {
                 let _ = AppendMenuW(
@@ -177,7 +180,9 @@ pub fn menu(
             );
             item(menu, 42, w!("Start with Windows"), starts_with_windows);
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-            item(menu, 99, w!("Quit Isle"), false);
+            item(menu, 50, w!("Отправить буфер обмена на телефон"), false);
+            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+            item(menu, 99, w!("Quit Ondaero"), false);
             let at = at.unwrap_or_else(|| {
                 let mut at = POINT::default();
                 let _ = GetCursorPos(&mut at);
@@ -330,6 +335,7 @@ pub fn note(owner: HWND, title: &str, words: &str) {
         ..Default::default()
     };
     let put = |into: &mut [u16], text: &str| {
+        let text = super::ru::tr(text);
         let wide: Vec<u16> = text.encode_utf16().take(into.len() - 1).collect();
         into[..wide.len()].copy_from_slice(&wide);
     };

@@ -271,6 +271,16 @@ impl Timer {
         true
     }
 
+    /// The timer as the other devices get it (Isle Sync).
+    pub fn shared(&self) -> (PomodoroConfig, TimerState) {
+        (self.pomodoro.config().clone(), self.pomodoro.state())
+    }
+
+    /// The timer another device set, taken as it is.
+    pub fn adopt(&mut self, config: PomodoroConfig, state: TimerState) {
+        self.pomodoro = Pomodoro::restore(config, state);
+    }
+
     /// The phase that ended by `now_ms`, if one did.
     pub fn tick(&mut self, now_ms: i64) -> Option<Transition> {
         self.pomodoro.tick(now_ms)

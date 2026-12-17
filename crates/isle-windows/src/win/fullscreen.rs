@@ -7,7 +7,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Shell::{
-    ABM_NEW, ABM_REMOVE, APPBARDATA, QUERY_USER_NOTIFICATION_STATE, QUNS_BUSY,
+    ABM_NEW, ABM_REMOVE, APPBARDATA, QUERY_USER_NOTIFICATION_STATE,
     QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN, SHAppBarMessage,
     SHQueryUserNotificationState,
 };
@@ -164,7 +164,9 @@ impl Fullscreen {
             display_rect(unsafe { MonitorFromWindow(front, MONITOR_DEFAULTTONEAREST) }) == display;
         // A game in exclusive full screen, or Windows' "busy" (an app full screen): Windows says so for the whole
         // computer, so only when the window in front is on the island's display.
-        if known && matches!(state, QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_BUSY) && on_display {
+        // ("Busy" alone is no proof: Windows says it for a small window too, such as Phone Link's phone screen; the
+        // window's own size below decides then.)
+        if known && state == QUNS_RUNNING_D3D_FULL_SCREEN && on_display {
             return true;
         }
         // A maximised window with its frame covers the whole display too where the taskbar hides itself (its

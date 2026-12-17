@@ -10,7 +10,7 @@ pub const CAPACITY: usize = 2000;
 /// A title is cut to this many characters.
 const MAX_TITLE_CHARS: usize = 200;
 
-/// One event of Isle's own, as saved and as sent to the extension.
+/// One event of Ondaero's own, as saved and as sent to the extension.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Event {
     pub id: u64,
@@ -36,7 +36,7 @@ pub struct Send {
     pub uid: String,
 }
 
-/// All of Isle's own events, kept sorted, with ids that never repeat.
+/// All of Ondaero's own events, kept sorted, with ids that never repeat.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Calendar {
     events: Vec<Event>,

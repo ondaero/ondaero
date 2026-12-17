@@ -85,6 +85,8 @@ mod spring;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod swipe;
 #[cfg_attr(not(windows), allow(dead_code))]
+mod sync;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod text_glow;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod timer;

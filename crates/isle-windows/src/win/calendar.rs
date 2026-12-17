@@ -343,7 +343,7 @@ impl App {
                     date: field("YYYY-MM-DD", &event.date, short),
                     start: field("All day", event.start.as_deref().unwrap_or(""), short),
                     end: field("Optional", event.end.as_deref().unwrap_or(""), short),
-                    status: "Isle Calendar".to_owned(),
+                    status: "Ondaero Calendar".to_owned(),
                 });
                 page.time_open = false;
                 page.time_error = None;
@@ -531,7 +531,7 @@ impl App {
         true
     }
 
-    /// The assistant adds an event of Isle's own on `date` ("2026-11-30"), its time read from `text` as a typed
+    /// The assistant adds an event of Ondaero's own on `date` ("2026-11-30"), its time read from `text` as a typed
     /// line's is; its id, or why not, in words for the AI.
     pub(super) fn calendar_add_on(&mut self, date: &str, text: &str) -> Result<u64, &'static str> {
         use isle_core::calendar::AddError;
@@ -552,7 +552,7 @@ impl App {
         Ok(id)
     }
 
-    /// The assistant deletes one of Isle's own events; whether it was there.
+    /// The assistant deletes one of Ondaero's own events; whether it was there.
     pub(super) fn calendar_remove(&mut self, id: u64) -> bool {
         if !self.island.calendar.own.remove(id) {
             return false;
@@ -851,16 +851,25 @@ fn run(
     } else {
         None
     };
-    if let Some(store) = &store {
-        read(store, span, &shared, window);
-    }
+    let mut google = Google::new(path.with_file_name("google-calendar.txt"));
+    google.refresh();
+    read(store.as_ref(), span, &shared, window, &mut google);
     // Turned down: asked again as the page asks for another span (another month, a new day) or is used while
     // they are kept away, so access allowed meanwhile in Windows' Settings counts without starting Isle again.
     let retry = ready && store.is_none() && packaged();
-    while let Ok(first) = inbox.recv() {
+    loop {
+        let first = match inbox.recv_timeout(google.wait()) {
+            Ok(work) => Some(work),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => None,
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+        };
         // All that came meanwhile, at once: one read, one write.
         let (mut stale, mut asked, mut save) = (false, false, None);
-        for work in std::iter::once(first).chain(inbox.try_iter()) {
+        if google.due() {
+            google.refresh();
+            stale = true;
+        }
+        for work in first.into_iter().chain(inbox.try_iter()) {
             match work {
                 Work::Span(begin, end) => {
                     stale |= (begin, end) != span;
@@ -879,8 +888,8 @@ fn run(
             store = open_store(&again, &shared, window);
             stale |= store.is_some();
         }
-        if let (true, Some(store)) = (stale, &store) {
-            read(store, span, &shared, window);
+        if stale {
+            read(store.as_ref(), span, &shared, window, &mut google);
         }
     }
 }
@@ -922,23 +931,190 @@ fn open_store(
 }
 
 /// Reads the span's events, and hands them to the island.
-fn read(store: &AppointmentStore, span: (Wall, Wall), shared: &Mutex<Shared>, window: Window) {
-    let (access, events) = match fetch(store, span) {
-        Ok(found) => found,
-        // Calendar access turned off since: nothing of them is shown.
-        Err(err) if err.code() == E_ACCESSDENIED => (Access::Denied, Vec::new()),
-        // Windows' calendar service failing for a moment: what was read stays, until it changes again.
-        Err(_) => return,
-    };
-    // What changed is taken in: Windows keeps no list of it for Isle.
-    if let Ok(reader) = store.ChangeTracker().and_then(|t| t.GetChangeReader()) {
-        let _ = reader.AcceptChanges();
+fn read(
+    store: Option<&AppointmentStore>,
+    span: (Wall, Wall),
+    shared: &Mutex<Shared>,
+    window: Window,
+    google: &mut Google,
+) {
+    let mut found = None;
+    if let Some(store) = store {
+        found = match fetch(store, span) {
+            Ok(found) => Some(found),
+            // Calendar access turned off since: nothing of them is shown.
+            Err(err) if err.code() == E_ACCESSDENIED => Some((Access::Denied, Vec::new())),
+            // Windows' calendar service failing for a moment: what was read stays, until it changes again.
+            Err(_) if !google.any() => return,
+            Err(_) => None,
+        };
+        // What changed is taken in: Windows keeps no list of it for Isle.
+        if let Ok(reader) = store.ChangeTracker().and_then(|t| t.GetChangeReader()) {
+            let _ = reader.AcceptChanges();
+        }
+    }
+    if found.is_none() && !google.any() {
+        return;
+    }
+    let (mut access, mut events) = found.unwrap_or((Access::Read, Vec::new()));
+    if google.any() {
+        access = Access::Read;
+        events.extend(google.events(span));
     }
     if let Ok(mut shared) = shared.lock() {
         shared.access = access;
         shared.events = Some(events);
     }
     window.tell();
+}
+
+/// How often Google's feeds are read again.
+const GOOGLE_EVERY: std::time::Duration = std::time::Duration::from_secs(5 * 60);
+/// Google's calendars' colours, a feed each.
+const GOOGLE_COLORS: [[u8; 3]; 4] = [[3, 155, 229], [11, 128, 67], [244, 81, 30], [142, 36, 170]];
+
+/// Google Calendar's feeds (`gcal`), as last read.
+struct Google {
+    file: PathBuf,
+    texts: Vec<String>,
+    read_at: Option<std::time::Instant>,
+    zones: HashMap<String, Option<DYNAMIC_TIME_ZONE_INFORMATION>>,
+}
+
+impl Google {
+    fn new(file: PathBuf) -> Self {
+        Self { file, texts: Vec::new(), read_at: None, zones: HashMap::new() }
+    }
+
+    fn any(&self) -> bool {
+        !self.texts.is_empty()
+    }
+
+    fn due(&self) -> bool {
+        self.read_at.is_none_or(|at| at.elapsed() >= GOOGLE_EVERY)
+    }
+
+    fn wait(&self) -> std::time::Duration {
+        self.read_at.map_or(std::time::Duration::ZERO, |at| GOOGLE_EVERY.saturating_sub(at.elapsed()))
+            .max(std::time::Duration::from_secs(1))
+    }
+
+    /// Reads the feeds again; one that does not answer keeps what it said last.
+    fn refresh(&mut self) {
+        self.read_at = Some(std::time::Instant::now());
+        let addresses = std::fs::read_to_string(&self.file)
+            .map(|text| super::gcal::addresses(&text))
+            .unwrap_or_default();
+        if addresses.is_empty() {
+            self.texts.clear();
+            return;
+        }
+        let Some(client) = super::http::client() else {
+            return;
+        };
+        let mut texts = Vec::new();
+        for (index, address) in addresses.iter().enumerate() {
+            match super::http::get(&client, address, &[], std::time::Duration::from_secs(20)) {
+                Ok(reply) if reply.ok() && reply.body.contains("BEGIN:VCALENDAR") => texts.push(reply.body),
+                _ => texts.extend(self.texts.get(index).cloned()),
+            }
+        }
+        self.texts = texts;
+    }
+
+    fn events(&mut self, (begin, end): (Wall, Wall)) -> Vec<Appointment> {
+        let here = here();
+        let mut out = Vec::new();
+        for (index, text) in self.texts.iter().enumerate() {
+            for item in super::gcal::occurrences(text, begin, end) {
+                let all_day = matches!(item.start, super::gcal::Stamp::Date(_));
+                let (Some(start), Some(finish)) = (
+                    google_wall(&item.start, &here, &mut self.zones),
+                    google_wall(&item.end, &here, &mut self.zones),
+                ) else {
+                    continue;
+                };
+                let finish = if all_day { finish.max(start + DAY_MS) } else { finish.max(start) };
+                if finish < begin || start > end {
+                    continue;
+                }
+                out.push(Appointment {
+                    id: item.id,
+                    title: item.title,
+                    start,
+                    end: finish,
+                    color: GOOGLE_COLORS[index % GOOGLE_COLORS.len()],
+                    link: rules::meeting_link(item.texts.iter().map(String::as_str)),
+                    cancelled: item.cancelled,
+                });
+            }
+        }
+        out
+    }
+}
+
+/// A feed's time on the wall clock here.
+fn google_wall(
+    stamp: &super::gcal::Stamp,
+    here: &DYNAMIC_TIME_ZONE_INFORMATION,
+    zones: &mut HashMap<String, Option<DYNAMIC_TIME_ZONE_INFORMATION>>,
+) -> Option<Wall> {
+    use super::gcal::Stamp;
+    let system = |at: Wall| -> Option<SYSTEMTIME> {
+        let (day, hour, minute, second, millis) = rules::civil(at);
+        Some(SYSTEMTIME {
+            wYear: u16::try_from(day.year).ok()?,
+            wMonth: day.month as u16,
+            wDayOfWeek: day.weekday() as u16,
+            wDay: day.day as u16,
+            wHour: hour as u16,
+            wMinute: minute as u16,
+            wSecond: second as u16,
+            wMilliseconds: millis as u16,
+        })
+    };
+    let to_here = |universal: &SYSTEMTIME| -> Option<Wall> {
+        let mut out = SYSTEMTIME::default();
+        unsafe { SystemTimeToTzSpecificLocalTimeEx(Some(here), universal, &mut out) }.ok()?;
+        wall_of(&out)
+    };
+    match stamp {
+        Stamp::Date(day) => Some(day.start()),
+        Stamp::Floating(at) => Some(*at),
+        Stamp::Utc(at) => to_here(&system(*at)?),
+        Stamp::Zoned(name, at) => {
+            let zone = *zones.entry(name.clone()).or_insert_with(|| windows_zone(name));
+            let Some(zone) = zone else {
+                return Some(*at);
+            };
+            let mut universal = SYSTEMTIME::default();
+            unsafe { TzSpecificLocalTimeToSystemTimeEx(Some(&zone), &system(*at)?, &mut universal) }.ok()?;
+            to_here(&universal)
+        }
+    }
+}
+
+/// Windows' zone for an IANA name ("Europe/Kyiv"), as ICU maps it; or one already named as Windows names it.
+fn windows_zone(name: &str) -> Option<DYNAMIC_TIME_ZONE_INFORMATION> {
+    if let Some(zone) = find_zone(name) {
+        return Some(zone);
+    }
+    let wide: Vec<u16> = name.encode_utf16().collect();
+    let mut out = [0u16; 128];
+    let mut status = windows::Win32::Globalization::UErrorCode(0);
+    let length = unsafe {
+        windows::Win32::Globalization::ucal_getWindowsTimeZoneID(
+            wide.as_ptr(),
+            wide.len() as i32,
+            out.as_mut_ptr(),
+            out.len() as i32,
+            &mut status,
+        )
+    };
+    if status.0 > 0 || length <= 0 {
+        return None;
+    }
+    find_zone(&String::from_utf16_lossy(&out[..length as usize]))
 }
 
 /// The calendars' colours, and the events of the span, each with its colour and its meeting link (looked for as

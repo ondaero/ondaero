@@ -420,7 +420,7 @@ fn watch(window: Window, shared: &Mutex<Shared>, wake: &Wake) {
 /// Isle as the AIs run it: this program, and its 8.3 name for a shell that can't take a space.
 fn this_isle() -> Result<(String, Option<String>), String> {
     let exe =
-        std::env::current_exe().map_err(|err| format!("could not find Isle's own path: {err}"))?;
+        std::env::current_exe().map_err(|err| format!("could not find Ondaero's own path: {err}"))?;
     let exe = exe
         .to_str()
         .ok_or_else(|| format!("Isle's path {} is not Unicode", exe.display()))?

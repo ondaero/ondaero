@@ -561,8 +561,8 @@ fn assistant(settings: &Settings) -> Vec<Group> {
     let mut notes = vec![
         Row {
             key: Key::AboutAi(0),
-            title: "Three AIs work with Isle",
-            subtitle: "Claude Code, Codex (ChatGPT) and Antigravity. Install one, sign in, and Isle finds it",
+            title: "Three AIs work with Ondaero",
+            subtitle: "Claude Code, Codex (ChatGPT) and Antigravity. Install one, sign in, and Ondaero finds it",
             control: Control::Note,
         },
         Row {
@@ -624,7 +624,7 @@ fn assistant(settings: &Settings) -> Vec<Group> {
                     key: Key::VoiceAssistant,
                     title: "AI Assistant",
                     subtitle: if installed.is_empty() {
-                        "Off until Isle finds an AI: install one of the three below"
+                        "Off until Ondaero finds an AI: install one of the three below"
                     } else {
                         "The shortcut and the \u{2726} in the open island. Off: Isle never asks an AI"
                     },
@@ -813,7 +813,7 @@ fn about(settings: &Settings) -> Vec<Group> {
             rows: vec![Row {
                 key: Key::ResetSettings,
                 title: "Reset all settings",
-                subtitle: "Back to how Isle came; your data stays",
+                subtitle: "Back to how Ondaero came; your data stays",
                 control: Control::Button("Reset"),
             }],
         },
@@ -1153,14 +1153,14 @@ fn listed(section: Section, settings: &Settings) -> Vec<Group> {
                         },
                         Row {
                             key: Key::HideFromCapture,
-                            title: "Hide Isle from screen captures",
+                            title: "Hide Ondaero from screen captures",
                             subtitle: "Left out of screenshots, recordings and shared screens",
                             control: Control::Switch,
                         },
                         Row {
                             key: Key::StartWithWindows,
                             title: "Start with Windows",
-                            subtitle: "Isle waits in the notification area, bottom right",
+                            subtitle: "Ondaero waits in the notification area, bottom right",
                             control: Control::Switch,
                         },
                     ],
@@ -1219,7 +1219,7 @@ fn listed(section: Section, settings: &Settings) -> Vec<Group> {
                 // Each titled as its Tabs row (its icon too: `win/settings_window.rs`), in Isle's own order.
                 .chain(page_rows().into_iter().filter_map(|row| {
                     let name =
-                        tab_name(row.key).filter(|name| !["home", "shelf"].contains(name))?;
+                        tab_name(row.key).filter(|name| !["home", "shelf", "mixer"].contains(name))?;
                     Some(Row {
                         key: Key::HomeCard(name),
                         title: row.title,
@@ -1455,6 +1455,12 @@ fn page_rows() -> Vec<Row> {
             key: Key::PageTab("music"),
             title: "Music",
             subtitle: "The song playing, its lyrics and its controls",
+            control: Control::Ordered,
+        },
+        Row {
+            key: Key::PageTab("mixer"),
+            title: "Mixer",
+            subtitle: "Each app\u{2019}s own volume, as Windows\u{2019} Volume mixer has it",
             control: Control::Ordered,
         },
         Row {
@@ -2379,7 +2385,7 @@ mod tests {
                 .unwrap()
         };
         let update = row(Section::About, Key::Update);
-        assert_eq!(update.title, "Isle 9.9.9 is out");
+        assert_eq!(update.title, "Ondaero 9.9.9 is out");
         assert_eq!(update.control, Control::Button("Update"));
         assert_eq!(
             row(Section::About, Key::BugReport).control,
@@ -2407,7 +2413,7 @@ mod tests {
         );
         // The AIs found here have their rows, whatever the settings say; why a hook couldn't go in, in its own.
         let refused =
-            "Claude Code\u{2019}s settings file has a mistake. Isle connects once it is fixed.";
+            "Claude Code\u{2019}s settings file has a mistake. Ondaero connects once it is fixed.";
         note(|notes| {
             notes.agents_found = [true, false];
             notes.agents_refused = [Some(refused.into()), None];

@@ -221,7 +221,7 @@ pub struct City {
     pub zone: DYNAMIC_TIME_ZONE_INFORMATION,
 }
 
-/// The edit form in the events' place, for one of Isle's own (`_form`): its fields and what its line says (the
+/// The edit form in the events' place, for one of Ondaero's own (`_form`): its fields and what its line says (the
 /// calendar's name, or why the last save was refused).
 pub struct Editing {
     pub id: u64,
@@ -1792,20 +1792,20 @@ pub enum Ask {
     AllDay,
     /// A time row's field: Start (0) or End (1). (Taken by the island's field.)
     TimeField(u8),
-    /// A row's pencil: the edit form for one of Isle's own.
+    /// A row's pencil: the edit form for one of Ondaero's own.
     Edit(u64),
     /// An edit form's field: its title (0), date (1), start (2) or end (3). (Taken by the island's field.)
     EditField(u8),
     /// The edit form's Cancel and Save changes.
     EditCancel,
     EditSave,
-    /// The × of one of Isle's own events.
+    /// The × of one of Ondaero's own events.
     Remove(u64),
     /// Windows' Settings, where calendars are added or let be read.
     Accounts,
     /// An event's alert's Join: its meeting.
     Join(String),
-    /// A row of Isle's own: under the pointer it shows its ×, a click does nothing.
+    /// A row of Ondaero's own: under the pointer it shows its ×, a click does nothing.
     Row,
 }
 
@@ -1881,7 +1881,7 @@ fn rgb([r, g, b]: [u8; 3]) -> [f64; 3] {
     [r, g, b].map(|c| f64::from(c) / 255.0)
 }
 
-/// Whether `event` is one of Isle's own that can be edited (`editable`): not one still waiting to be sent.
+/// Whether `event` is one of Ondaero's own that can be edited (`editable`): not one still waiting to be sent.
 fn editable(event: &Listed) -> bool {
     event.own.is_some() && !event.pending
 }

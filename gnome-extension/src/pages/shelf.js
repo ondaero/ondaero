@@ -18,6 +18,8 @@ import {ClipsView} from './clips.js';
 import {FilesView, SHELF_CAPACITY} from './files.js';
 import {Page} from './page.js';
 import {PhoneCode, PhoneView} from './phone.js';
+import {SendView} from './sendFiles.js';
+import {peers, sendFile} from '../sync.js';
 
 // Phone has a tab only while sharing.
 const TABS = [
@@ -118,6 +120,11 @@ export const ShelfPage = GObject.registerClass({
         content.add_child(this._clips);
         content.add_child(this._files);
         content.add_child(this._phone);
+        // Over the files: the strip for sending one to another device. The helper's window stands aside meanwhile.
+        this._send = new SendView();
+        this._send.connect('send', (_view, uri, to) => sendFile(uri, to));
+        this._send.connect('closed', () => this.emit('helper-area-changed'));
+        content.add_child(this._send);
         column.add_child(content);
         this.add_child(column);
         this.add_child(this._code);
@@ -127,6 +134,7 @@ export const ShelfPage = GObject.registerClass({
         this.watch(['shelf'], () => {
             this._noticeNewFiles();
             this._refresh('files');
+            this._syncControls();
             // Full or not any more, mid-drag.
             if (this._dropping)
                 this._syncRefusal();
@@ -234,6 +242,11 @@ export const ShelfPage = GObject.registerClass({
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._phoneStart.connect('clicked', () => this._startSharing());
+        // Files: one of them to another device (Isle Sync).
+        this._sendButton = iconButton('isle-send-symbolic', 'isle-button-round isle-button-small', () => this._openSend(),
+            {size: 13, accessibleName: 'Отправить файл на другое устройство'});
+        this._sendButton.y_align = Clutter.ActorAlign.CENTER;
+        bar.add_child(this._sendButton);
         bar.add_child(this._phoneStart);
 
         // Phone: Stop, at the end.
@@ -325,6 +338,9 @@ export const ShelfPage = GObject.registerClass({
         this._clipboardControls.visible = name === 'clipboard';
         this._filesHint.visible = name === 'files';
         this._phoneStart.visible = name === 'files' && !this._phoneSharing;
+        this._sendButton.visible = name === 'files' && this._files.items.length > 0;
+        if (name !== 'files')
+            this._send.close();
         this._phoneControls.visible = name === 'phone';
         this._code.visible = name === 'phone';
     }
@@ -343,7 +359,7 @@ export const ShelfPage = GObject.registerClass({
             this._startingShare = false;
             // An isled from before sharing: updated, not yet restarted.
             this._shareError = error ?? (unknownMethod ? 'Log out and back in to share with a phone'
-                : 'Couldn’t start sharing · is Isle’s service running?');
+                : 'Couldn’t start sharing · is Ondaero’s service running?');
             this._updateFilesHint();
             this.later('share-error', SHARE_ERROR_MS, () => {
                 this._shareError = null;
@@ -408,7 +424,13 @@ export const ShelfPage = GObject.registerClass({
 
     /** The Files tab while it is on screen, for the drag-and-drop helper to cover. */
     get helperArea() {
-        return this._tab === 'files' ? this._files : null;
+        return this._tab === 'files' && !this._send.shown ? this._files : null;
+    }
+
+    /** The strip for sending a file: the helper's window put aside, so the strip takes the clicks. */
+    _openSend() {
+        this._send.open(this._files.items, peers());
+        this.emit('helper-area-changed');
     }
 
     /** Set while the drag-and-drop helper's window covers the Files tab, which then draws only the names. */

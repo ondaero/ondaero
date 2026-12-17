@@ -67,7 +67,7 @@ impl Agy {
         std::fs::create_dir_all(&home).map_err(|e| format!("could not make agy's folder: {e}"))?;
         words::prune(&home.join(words::STORE), engine::left_over());
         share_sign_in(&home);
-        let isle = std::env::current_exe().map_err(|e| format!("could not find Isle: {e}"))?;
+        let isle = std::env::current_exe().map_err(|e| format!("could not find Ondaero: {e}"))?;
         let program = isle.file_name().unwrap_or_default().to_string_lossy();
         let hooks = request.workspace.join(words::HOOKS_FILE[0]);
         std::fs::create_dir_all(&hooks)
