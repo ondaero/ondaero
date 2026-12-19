@@ -359,13 +359,58 @@ jobs:
           gh release upload "$tag" dist/*.sha256 --clobber
           gh release upload "$tag" dist/*.exe --clobber
 
+  # Read the real draft body after packaging. Draft releases require repository push access.
+  # The existing release workflow already has contents: write; this job does not modify the release.
+  read_release_notes:
+    needs: [package, windows]
+    if: >-
+      always() && github.ref_type == 'tag' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(needs.*.result, 'success')
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      notes: ${{ steps.notes.outputs.notes }}
+    steps:
+      - name: Read final draft notes without publishing
+        id: notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          notes_file="$(mktemp)"
+          trap 'rm -f "$notes_file"' EXIT
+          gh release view "$GITHUB_REF_NAME" --json body --jq '.body // ""' > "$notes_file"
+          delimiter="notes_$(openssl rand -hex 24)"
+          while grep -Fxq "$delimiter" "$notes_file"; do delimiter="notes_$(openssl rand -hex 24)"; done
+          {
+            printf 'notes<<%s\n' "$delimiter"
+            # Nonempty even for a deliberately empty draft body; not part of the release.
+            printf '<!-- release-notes-preflight -->\n'
+            cat "$notes_file"
+            printf '\n%s\n' "$delimiter"
+          } >> "$GITHUB_OUTPUT"
+
+  validate_release_notes:
+    needs: read_release_notes
+    if: needs.read_release_notes.outputs.notes != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-notes-check.yml
+    with:
+      notes: ${{ needs.read_release_notes.outputs.notes }}
+
   # The release out once every system's files are on it (one that failed keeps it a draft, to be run again). A tag
   # with a "-" is a pre-release; a release without Linux's package is never the latest (Isle 1.7.3 and older look
   # for updates at GitHub's latest release and would find no package there).
   publish:
-    needs: [package, windows]
+    needs: [package, windows, validate_release_notes]
     if: >-
-      always() && github.ref_type == 'tag' &&
+      always() && github.ref_type == 'tag' && needs.validate_release_notes.result == 'success' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
       contains(needs.*.result, 'success')
     runs-on: ubuntu-24.04
