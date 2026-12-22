@@ -1,41 +1,17 @@
 # Security policy
 
-## Supported versions
-
-Security fixes go into the latest release. Please update to it before
-reporting.
-
-| Version | Supported |
-|---|---|
-| 1.8.x | Yes |
-| 1.7.x and older | No |
+This repository holds the earlier shared code and gets no fixes. Security fixes go into the latest release of each
+component: [Windows](https://github.com/ondaero/ondaero-windows), [Android](https://github.com/ondaero/ondaero-android),
+[Linux](https://github.com/ondaero/ondaero-linux) and [Ondaero Hub](https://github.com/ondaero/ondaero-hub).
 
 ## Reporting a vulnerability
 
-Please do not report security problems in public issues.
+Please do not report security problems in public issues. Write to [info@ondaero.com](mailto:info@ondaero.com): what you
+found, in which component and version, how to reproduce it, and what an attacker could do with it.
 
-Report them privately instead, through **Security → Report a vulnerability**
-on this repository, or by contacting the maintainer,
-[@zickrian](https://github.com/zickrian), through the contact details on that
-GitHub profile.
+Problems in the original Isle go to its own maintainers at [zickrian/isle](https://github.com/zickrian/isle).
 
-Include what you found, how to reproduce it, and what an attacker could do
-with it. You will get a reply within 7 days. Once a fix is released, you are
-credited in the changelog unless you would rather not be.
-
-## Verifying a release
-
-Each release's tarball, `.deb` and `.rpm` are built by GitHub Actions from
-the tagged source and carry a build provenance attestation. With the
-[GitHub CLI](https://cli.github.com):
-
-```sh
-gh attestation verify isle-<version>-x86_64-linux.tar.gz --repo zickrian/isle
-```
-
-`get.sh` also checks each download against the release's `.sha256`, and the
-AUR package `isle-bin` checks the same tarball against the SHA-256 in its
-`PKGBUILD`.
+The rest of this page describes the original Isle, as it was in this repository.
 
 ## What leaves your computer
 
