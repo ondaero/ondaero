@@ -2,9 +2,9 @@
 
 # Ondaero
 
-**Одна экосистема для Windows, Linux и Android — со своим сервером вместо чужого облака.**
+**Одна экосистема для Windows, Linux и Android — в облаке Ondaero или на своём сервере.**
 
-*One ecosystem for Windows, Linux and Android, on your own server instead of someone else's cloud.*
+*One ecosystem for Windows, Linux and Android, in the Ondaero cloud or on your own server.*
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 ![Windows](https://img.shields.io/badge/Windows-0078d4.svg)
@@ -29,31 +29,38 @@ Ondaero — это «остров» вверху экрана компьютер
 - таймер фокуса в строке состояния, «Не беспокоить» на время фокуса, виджеты;
 - «Отправить через Ondaero»: ссылка, текст, фото или файл — на любое устройство;
 - пульт для компьютера: музыка, громкость каждого приложения, сон и выключение, слайды;
-- обновления приходят с вашего же сервера.
+- приложение само проверяет обновления.
 
-**Сервер** (например, Raspberry Pi дома):
+**Сервер** (облако Ondaero или свой, например Raspberry Pi дома):
 - общий таймер и задачи, уведомления телефона на компьютерах, файлы и буфер обмена между устройствами;
 - тишина на всех устройствах во время фокуса;
-- данные остаются у вас.
+- на своём сервере данные остаются у вас.
 
-## Части репозитория
+## Установка
 
-| Папка | Что это |
-|---|---|
-| `crates/isle-windows` | Приложение для Windows (Rust, Direct2D) |
-| `gnome-extension` | Расширение GNOME Shell |
-| `crates/isle-daemon`, `crates/isle-core` | Служба и общая логика |
-| `phone` | Приложение для Android (Kotlin, Jetpack Compose) |
-| `hub` | Прежний сервер на Python (протокол 1), больше не используется. Сервер теперь — [ondaero-hub](https://github.com/ondaero/ondaero-hub) на Rust |
-| `docs` | Замысел и протокол 1 — [docs/sync-protocol.md](docs/sync-protocol.md); протокол 2 — [docs/protocol.md в ondaero-hub](https://github.com/ondaero/ondaero-hub/blob/main/docs/protocol.md) |
+| Компонент | Последний выпуск | Где работает |
+|---|---|---|
+| [Windows](https://github.com/ondaero/ondaero-windows) | [скачать](https://github.com/ondaero/ondaero-windows/releases/latest) | Windows 10 (2004+) и 11, x64 |
+| [Android](https://github.com/ondaero/ondaero-android) | [скачать](https://github.com/ondaero/ondaero-android/releases/latest) | Android 10 и новее |
+| [Linux](https://github.com/ondaero/ondaero-linux) | [скачать](https://github.com/ondaero/ondaero-linux/releases/latest) | GNOME Shell 46–51, x86_64 |
+| [Ondaero Hub](https://github.com/ondaero/ondaero-hub), свой сервер | [выпуски](https://github.com/ondaero/ondaero-hub/releases/latest) | Linux с Docker, amd64 и arm64 |
+| [Плагин для Obsidian](https://github.com/ondaero/obsidian-ondaero) | [скачать](https://github.com/ondaero/obsidian-ondaero/releases/latest) | Obsidian 1.11.4 и новее |
+| Веб-приложение | [открыть](https://app.ondaero.com) | Chrome, Edge, Firefox, Safari |
 
-Внутренние имена (`isle`, `isle-hub`, папки настроек) пока остаются от исходного проекта; переименование
-идёт по шагам.
+Как установить и обновить, написано в README каждого компонента. Общий код Windows и Linux —
+[ondaero-core](https://github.com/ondaero/ondaero-core).
 
-## Состояние
+Подключиться можно двумя способами: войти в аккаунт Ondaero по почте (сервер ведём мы) или поставить
+[свой Ondaero Hub](https://github.com/ondaero/ondaero-hub#install-with-docker). Без подключения приложения для Windows и
+Android работают только на этом устройстве.
 
-Проект в ранней стадии: готовых установщиков пока нет, всё собирается из исходников. iPhone и Mac не
-поддерживаются. Сервер нужно поставить самому; вход через аккаунт и облачный вариант — в планах.
+iPhone и Mac не поддерживаются. Установщик для Windows пока не подписан.
+
+## Что в этом репозитории
+
+Здесь лежит прежний общий код, из которого выросли отдельные репозитории. Он не обновляется, а выпуск Isle 1.8.7 на
+странице Releases — не текущая версия Ondaero. Файлы `README-isle.md`, `docs/`, `get.sh`, `CHANGELOG.md` и папки `hub`
+и `phone` описывают прежние версии. Для установки и разработки используйте репозитории из таблицы.
 
 ## Происхождение и лицензия
 

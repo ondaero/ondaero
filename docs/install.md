@@ -1,5 +1,9 @@
 # Installing Isle
 
+> **This is the guide of the original Isle, not of Ondaero.** Its commands install Isle from its author's repository.
+> For Ondaero on Linux see [ondaero-linux](https://github.com/ondaero/ondaero-linux/blob/main/docs/install.md); for the
+> other systems, the [README](../README.md).
+
 Three steps and an optional fourth: about a minute, no root and nothing to compile.
 
 ## 1. Check your desktop
